@@ -155,11 +155,21 @@ export function mergeRepos(entries) {
       forks: sum("forks"),
       watchers: sum("watchers"),
       open_issues_and_prs: sum("open_issues_and_prs"),
+      issue_types: mergeIssueTypes(ghs),
       views: mergeTraffic(ghs.map((g) => g.views)),
       clones: mergeTraffic(ghs.map((g) => g.clones)),
       release_assets: assets,
     };
   } else if (ghs.length) merged.github = ghs[0];
+  return merged;
+}
+
+// Open issue counts by type, summed across a product's repos; null when none of them has issues on.
+function mergeIssueTypes(ghs) {
+  const valid = ghs.map((g) => g.issue_types).filter((t) => t && typeof t === "object" && !t.error);
+  if (!valid.length) return null;
+  const merged = {};
+  for (const counts of valid) for (const [type, n] of Object.entries(counts)) merged[type] = (merged[type] ?? 0) + n;
   return merged;
 }
 
@@ -317,6 +327,13 @@ function topPages(snapshots, repo) {
 // The platform ratings (`health`) from the latest snapshot that has them, or null.
 function latestHealth(snapshots, name) {
   return [...snapshots].reverse().find((s) => s.repos[name]?.health)?.repos[name].health ?? null;
+}
+
+// From 0.5.1: open issues by type, from the latest snapshot that collected them; null with issues disabled.
+function latestIssueTypes(snapshots, name) {
+  return (
+    [...snapshots].reverse().find((s) => s.repos[name]?.github?.issue_types)?.repos[name].github.issue_types ?? null
+  );
 }
 
 // Description and archive state come from the latest snapshot that has them (collectors before 0.1.0 didn't
@@ -579,6 +596,8 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
       hacsVersions: ch.hacs.length ? hacsVersions(snapshots, name, ch.hacs) : [],
       // From 0.4.0: how its platform rates it, from the latest snapshot that has a rating (src/health.js).
       health: latestHealth(snapshots, name),
+      // From 0.5.1: open issues by GitHub issue type, or null with issues disabled.
+      issueTypes: latestIssueTypes(snapshots, name),
     });
   }
 

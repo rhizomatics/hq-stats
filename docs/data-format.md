@@ -22,6 +22,7 @@ aggregate turns them into series.
         "forks": 3,
         "watchers": 4,
         "open_issues_and_prs": 7,
+        "issue_types": { "bug": 2, "feature": 1, "unclassified": 4 }, // from 0.5.1: open issues (no PRs) by GitHub issue type, lower-cased; null with issues disabled
         "views": [{ "timestamp": "2026-11-05T00:00:00Z", "count": 12, "uniques": 4 }], // last 14 days
         "clones": [{ "timestamp": "2026-11-05T00:00:00Z", "count": 30, "uniques": 9 }], // last 14 days
         "release_assets": { "<tag>": { "<asset name>": 123 } }, // lifetime download counts, latest 100 releases
@@ -162,6 +163,7 @@ Written by `hq-stats build`. What the pages show, and the interface for your own
 | `haVersions`                                    | Home Assistant installs by version, or null                                                                                                                                                                             |
 | `hacsVersions`                                  | `[{ version, downloads, last7 }]`: release zip downloads by tag, lifetime and last 7 days                                                                                                                               |
 | `health`                                        | from 0.4.0: its platform's rating from the latest snapshot that has one, as in the snapshot (`homeassistant`, `signalk`), or null                                                                                       |
+| `issueTypes`                                    | from 0.5.1: open issues by GitHub issue type, summed across its repos, from the latest snapshot that collected them; null with issues disabled                                                                          |
 
 ### Website
 
