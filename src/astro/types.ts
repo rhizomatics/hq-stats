@@ -38,6 +38,7 @@ export interface Component {
   haVersions: Record<string, number> | null;
   hacsVersions: { version: string; downloads: number; last7: number | null }[];
   health?: Health | null; // from 0.4.0
+  issueTypes?: Record<string, number> | null; // from 0.5.1: open issues by GitHub issue type
 }
 
 // How a product's platform rates it (src/health.js). A source that failed is { error }.

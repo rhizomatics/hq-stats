@@ -2,6 +2,14 @@
 title: What's New
 ---
 
+# 0.5.1
+
+## ✨ Enhancements
+
+- Open issues by GitHub issue type, collected alongside `open_issues_and_prs`: `issue_types` on a repo's snapshot
+  entry (pull requests excluded, lower-cased, an issue with no type set as `unclassified`), and `issueTypes` on
+  each component in `stats.json`, summed across a product's repos. Null when a repo has issues disabled.
+
 # 0.5.0
 
 ## ✨ Enhancements

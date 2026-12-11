@@ -45,6 +45,17 @@ async function safe(fn) {
   }
 }
 
+// Open issues (pull requests excluded) by the org's issue type, lower-cased; one with none set is "unclassified".
+// Null when the repo has issues disabled, so it's told apart from a repo with none open.
+export function classifyIssues(issues) {
+  const counts = Object.create(null);
+  for (const i of issues.filter((i) => !i.pull_request)) {
+    const type = i.type?.name?.toLowerCase() ?? "unclassified";
+    counts[type] = (counts[type] ?? 0) + 1;
+  }
+  return { ...counts };
+}
+
 async function github(org, repo, token) {
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
   const base = `https://api.github.com/repos/${org}/${repo}`;
@@ -59,6 +70,10 @@ async function github(org, repo, token) {
     forks: info.forks_count,
     watchers: info.subscribers_count,
     open_issues_and_prs: info.open_issues_count,
+    // From 0.5.1. A product's issues may be fewer than 100; a repo with more would need paging, as releases does.
+    issue_types: info.has_issues
+      ? await safe(async () => classifyIssues(await get(`${base}/issues?state=open&per_page=100`, { headers })))
+      : null,
     // Daily breakdowns for the last 14 days; overlapping snapshots are de-duplicated by date in `build`.
     views: await safe(() => traffic("views")),
     clones: await safe(() => traffic("clones")),
