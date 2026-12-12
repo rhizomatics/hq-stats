@@ -10,6 +10,7 @@ export interface Component {
   line: string | null; // from format 2
   family: string | null; // same as line; dropped at 1.0
   repos: string[]; // from format 2: its public repos
+  discussions?: { open: number; unanswered: number; awaitingReply: number } | null; // from 0.5.1
   description: string;
   url: string;
   major: boolean;
@@ -116,6 +117,7 @@ export interface Stats {
   websites: Website[];
   community?: CommunityProject[]; // from 0.2.0
   security?: { orgPolicy: string | null; repos: Record<string, Security> }; // from 0.5.1
+  orgRepos?: OrgRepo[] | null; // from 0.5.1
 }
 
 // A public repo's security posture, from public sources only (src/collect.js's securityPosture). Never alerts.
@@ -127,4 +129,14 @@ export interface Security {
   advisories: number; // published security advisories
   last_advisory: string | null;
   scorecard: { score: number | null; date: string | null } | { error: string } | null; // OpenSSF Scorecard
+}
+
+// One of the org's public repos, configured or not (from 0.5.1).
+export interface OrgRepo {
+  name: string;
+  description: string;
+  archived: boolean;
+  fork: boolean;
+  createdAt: string | null;
+  pushedAt: string | null;
 }

@@ -80,6 +80,8 @@ test("build: public, unarchived repos only; downloads, page views and totals fro
   const [w] = stats.components;
   assert.equal(w.description, "A widget");
   assert.deepEqual(w.issueTypes, { bug: 2, unclassified: 1 });
+  assert.deepEqual(w.discussions, { open: 1, unanswered: 1, awaitingReply: 1 });
+  assert.equal(stats.orgRepos, null);
   assert.deepEqual(w.downloads.hacs, { "2026-01-02": 2, "2026-01-03": 2 });
   assert.deepEqual(w.downloads.ghcr, { "2026-01-02": 3, "2026-01-03": 3 });
   assert.equal(w.kpis.downloads7, 10);
