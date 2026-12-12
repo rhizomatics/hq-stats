@@ -14,6 +14,11 @@ title: What's New
   the OpenSSF Scorecard score), and `security` in `stats.json`, keyed by repo with org lines included, plus the
   org's own policy from its `.github` repo. Never alerts: open Dependabot, code scanning and secret scanning
   alerts aren't public.
+- Open discussions per repo, through GitHub's GraphQL API: `discussions` in a repo's snapshot `github` (number, URL,
+  category, answered, dates, and who last spoke as their association with the repo; no titles or logins), and
+  `discussions` on each component in `stats.json`, counted as `open`, `unanswered` and `awaitingReply`.
+- The org's public repos, configured or not: `org_repos` in the snapshot and `orgRepos` in `stats.json`, so a new
+  repo can be spotted. Private repos are never listed.
 
 # 0.5.0
 

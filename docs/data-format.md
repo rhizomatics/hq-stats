@@ -13,6 +13,18 @@ aggregate turns them into series.
 ```jsonc
 {
   "collected_at": "2026-11-19T04:23:00+00:00",
+  "org_repos": [
+    // from 0.5.1: every public repo of the org, configured or not
+    {
+      "name": "<repo>",
+      "archived": false,
+      "fork": false,
+      "description": "…",
+      "created_at": "…",
+      "pushed_at": "…",
+      "has_discussions": true,
+    },
+  ],
   "repos": {
     "<repo>": {
       "github": {
@@ -23,6 +35,22 @@ aggregate turns them into series.
         "watchers": 4,
         "open_issues_and_prs": 7,
         "issue_types": { "bug": 2, "feature": 1, "unclassified": 4 }, // from 0.5.1: open issues (no PRs) by GitHub issue type, lower-cased; null with issues disabled
+        "discussions": [
+          // from 0.5.1: open discussions, latest 100 updated; null with discussions off. No titles or logins
+          {
+            "number": 12,
+            "url": "https://github.com/…/discussions/12",
+            "category": "Q&A",
+            "answerable": true, // a Q&A category
+            "answered": false,
+            "created_at": "2026-11-01T10:00:00Z",
+            "updated_at": "2026-11-03T10:00:00Z",
+            "author_association": "NONE", // GitHub's author association: OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE…
+            "comments": 2,
+            "last_comment_association": "NONE", // or null without comments
+            "last_comment_at": "2026-11-03T10:00:00Z",
+          },
+        ],
         "views": [{ "timestamp": "2026-11-05T00:00:00Z", "count": 12, "uniques": 4 }], // last 14 days
         "clones": [{ "timestamp": "2026-11-05T00:00:00Z", "count": 30, "uniques": 9 }], // last 14 days
         "release_assets": { "<tag>": { "<asset name>": 123 } }, // lifetime download counts, latest 100 releases
@@ -160,6 +188,7 @@ Written by `hq-stats build`. What the pages show, and the interface for your own
 | `line`                                          | from format 2: its product line, or null                                                                                                                                                                                |
 | `family`                                        | the same as `line` (format 1's name for it); dropped at 1.0                                                                                                                                                             |
 | `repos`                                         | from format 2: its public repos; GitHub figures are summed across them                                                                                                                                                  |
+| `discussions`                                   | from 0.5.1: `{ open, unanswered, awaitingReply }` across its repos (`unanswered`: Q&A, no accepted answer; `awaitingReply`: unanswered, last spoken in by a non-maintainer), or null                                    |
 | `major`                                         | `significance = "major"`                                                                                                                                                                                                |
 | `channels`                                      | download channels with data: `hacs`, `npm`, `pypi`, `ghcr`, `releases`                                                                                                                                                  |
 | `downloads`                                     | daily series per channel. HACS, GHCR and releases are lifetime counters turned into daily figures (a gap between snapshots is spread evenly; a drop counts as zero). npm and PyPI are the registries' own daily figures |
