@@ -156,6 +156,7 @@ export function mergeRepos(entries) {
       watchers: sum("watchers"),
       open_issues_and_prs: sum("open_issues_and_prs"),
       issue_types: mergeIssueTypes(ghs),
+      issue_oldest: mergeIssueOldest(ghs),
       discussions: mergeDiscussions(ghs),
       views: mergeTraffic(ghs.map((g) => g.views)),
       clones: mergeTraffic(ghs.map((g) => g.clones)),
@@ -210,6 +211,16 @@ export function orgReposOf(raw) {
         pushedAt: r.pushed_at ?? null,
       }))
     : null;
+}
+
+// The oldest open issue of each type across a product's repos; null when none of them has issues on.
+function mergeIssueOldest(ghs) {
+  const valid = ghs.map((g) => g.issue_oldest).filter((t) => t && typeof t === "object" && !t.error);
+  if (!valid.length) return null;
+  const merged = {};
+  for (const dates of valid)
+    for (const [type, d] of Object.entries(dates)) if (!merged[type] || d < merged[type]) merged[type] = d;
+  return merged;
 }
 
 // Snapshots re-keyed by product id; legacy history (keyed by repo) likewise.
@@ -625,6 +636,12 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
       repos,
       description: meta.description,
       // From 0.5.1: open discussions counted, from the latest snapshot that collected them.
+      // From 0.5.2: when the oldest open issue of each type was opened, from the latest snapshot that dated them.
+      issueOldest:
+        [...snapshots]
+          .reverse()
+          .find((s) => s.repos[name]?.github?.issue_oldest && !s.repos[name].github.issue_oldest.error)?.repos[name]
+          .github.issue_oldest ?? null,
       discussions: discussionCounts(
         [...snapshots].reverse().find((s) => Array.isArray(s.repos[name]?.github?.discussions))?.repos[name].github
           .discussions,

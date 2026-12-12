@@ -2,6 +2,13 @@
 title: What's New
 ---
 
+# 0.5.2
+
+## ✨ Enhancements
+
+- When the oldest open issue of each type was opened: `issue_oldest` on a repo's snapshot `github`, from the same
+  call as `issue_types`, and `issueOldest` on each component in `stats.json`, the earliest across a product's repos.
+
 # 0.5.1
 
 ## ✨ Enhancements

@@ -60,6 +60,15 @@ test("mergeRepos: issue_types is null when no repo has issues on", () => {
   assert.equal(merged.github.issue_types, null);
 });
 
+test("mergeRepos: issue_oldest is the earliest per type across a product's repos", () => {
+  const merged = mergeRepos([
+    { github: { issue_oldest: { bug: "2026-02-01", feature: "2026-05-01" } } },
+    { github: { issue_oldest: { bug: "2026-01-01" } } },
+    { github: { issue_oldest: null } },
+  ]);
+  assert.deepEqual(merged.github.issue_oldest, { bug: "2026-01-01", feature: "2026-05-01" });
+});
+
 test("sortKeys orders keys at every level", () => {
   assert.equal(
     JSON.stringify(sortKeys({ b: 1, a: { d: [{ z: 1, y: 2 }], c: 2 } })),
@@ -80,6 +89,7 @@ test("build: public, unarchived repos only; downloads, page views and totals fro
   const [w] = stats.components;
   assert.equal(w.description, "A widget");
   assert.deepEqual(w.issueTypes, { bug: 2, unclassified: 1 });
+  assert.deepEqual(w.issueOldest, { bug: "2025-12-01T00:00:00Z" });
   assert.deepEqual(w.discussions, { open: 1, unanswered: 1, awaitingReply: 1 });
   assert.equal(stats.orgRepos, null);
   assert.deepEqual(w.downloads.hacs, { "2026-01-02": 2, "2026-01-03": 2 });

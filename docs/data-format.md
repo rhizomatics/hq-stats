@@ -35,6 +35,7 @@ aggregate turns them into series.
         "watchers": 4,
         "open_issues_and_prs": 7,
         "issue_types": { "bug": 2, "feature": 1, "unclassified": 4 }, // from 0.5.1: open issues (no PRs) by GitHub issue type, lower-cased; null with issues disabled
+        "issue_oldest": { "bug": "2026-03-01T09:00:00Z" }, // from 0.5.2: when the oldest open issue of each type was opened; null with issues disabled
         "discussions": [
           // from 0.5.1: open discussions, latest 100 updated; null with discussions off. No titles or logins
           {
@@ -205,6 +206,7 @@ Written by `hq-stats build`. What the pages show, and the interface for your own
 | `hacsVersions`                                  | `[{ version, downloads, last7 }]`: release zip downloads by tag, lifetime and last 7 days                                                                                                                               |
 | `health`                                        | from 0.4.0: its platform's rating from the latest snapshot that has one, as in the snapshot (`homeassistant`, `signalk`), or null                                                                                       |
 | `issueTypes`                                    | from 0.5.1: open issues by GitHub issue type, summed across its repos, from the latest snapshot that collected them; null with issues disabled                                                                          |
+| `issueOldest`                                   | from 0.5.2: when the oldest open issue of each type was opened, across its repos; null with issues disabled                                                                                                             |
 
 ### Website
 

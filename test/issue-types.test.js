@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, test } from "node:test";
-import { classifyIssues, collect } from "../src/collect.js";
+import { classifyIssues, collect, oldestIssues } from "../src/collect.js";
 import { fromLayout } from "../src/config.js";
 
 const API = "https://api.github.com/repos/me/data";
@@ -32,6 +32,16 @@ test("classifyIssues: lower-cased type, counted; none set is unclassified; pull 
   assert.deepEqual(counts, { bug: 2, feature: 1, unclassified: 1 });
 });
 
+test("oldestIssues: earliest created_at per type, pull requests excluded", () => {
+  const oldest = oldestIssues([
+    { type: { name: "Bug" }, created_at: "2026-03-01T00:00:00Z" },
+    { type: { name: "Bug" }, created_at: "2026-01-01T00:00:00Z" },
+    { created_at: "2026-02-01T00:00:00Z" },
+    { pull_request: {}, type: { name: "Bug" }, created_at: "2025-01-01T00:00:00Z" },
+  ]);
+  assert.deepEqual(oldest, { bug: "2026-01-01T00:00:00Z", unclassified: "2026-02-01T00:00:00Z" });
+});
+
 async function collectOnce(routes) {
   const dir = await mkdtemp(path.join(tmpdir(), "hq-stats-"));
   const cfg = { ...fromLayout({ hq: { org: { github: "me" } }, products: { data: {} } }), dataDir: dir };
@@ -40,6 +50,34 @@ async function collectOnce(routes) {
   const { snapshot } = await collect(cfg, { today: "2026-01-01", log: () => {} });
   return snapshot.repos.data.github.issue_types;
 }
+
+test("collect: issue_oldest from the same call as issue_types; null with issues off, the error when it fails", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "hq-stats-"));
+  const cfg = { ...fromLayout({ hq: { org: { github: "me" } }, products: { data: {} } }), dataDir: dir };
+  let issueCalls = 0;
+  const routes = {
+    [`${API}/releases?per_page=100`]: [],
+    [API]: { private: false, has_issues: true },
+    [`${API}/issues?state=open&per_page=100`]: [{ type: { name: "Bug" }, created_at: "2026-01-01T00:00:00Z" }],
+  };
+  globalThis.fetch = async (url) => {
+    if (url.includes("/issues?")) issueCalls += 1;
+    if (!(url in routes)) return new Response("{}", { status: 404 });
+    return new Response(JSON.stringify(routes[url]));
+  };
+  process.env.GITHUB_TOKEN ??= "t";
+  let gh = (await collect(cfg, { today: "2026-01-01", log: () => {} })).snapshot.repos.data.github;
+  assert.deepEqual(gh.issue_oldest, { bug: "2026-01-01T00:00:00Z" });
+  assert.equal(issueCalls, 1);
+  routes[API] = { private: false, has_issues: false };
+  gh = (await collect(cfg, { today: "2026-01-01", log: () => {} })).snapshot.repos.data.github;
+  assert.equal(gh.issue_oldest, null);
+  routes[API] = { private: false, has_issues: true };
+  delete routes[`${API}/issues?state=open&per_page=100`];
+  gh = (await collect(cfg, { today: "2026-01-01", log: () => {} })).snapshot.repos.data.github;
+  assert.equal(gh.issue_oldest.error, "HTTP 404");
+  assert.equal(gh.issue_types.error, "HTTP 404");
+});
 
 test("collect: issue_types from the repo's open issues, pull requests left out", async () => {
   const issueTypes = await collectOnce({
