@@ -115,4 +115,16 @@ export interface Stats {
   components: Component[];
   websites: Website[];
   community?: CommunityProject[]; // from 0.2.0
+  security?: { orgPolicy: string | null; repos: Record<string, Security> }; // from 0.5.1
+}
+
+// A public repo's security posture, from public sources only (src/collect.js's securityPosture). Never alerts.
+export interface Security {
+  reporting: boolean; // private vulnerability reporting
+  policy: string | null; // path of its own SECURITY.md
+  codeql: boolean;
+  dependabot: boolean; // Dependabot updates running
+  advisories: number; // published security advisories
+  last_advisory: string | null;
+  scorecard: { score: number | null; date: string | null } | { error: string } | null; // OpenSSF Scorecard
 }

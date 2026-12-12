@@ -56,6 +56,48 @@ export function classifyIssues(issues) {
   return { ...counts };
 }
 
+// A GET that answers null for a 404 (a setting, file or score that isn't there) and throws for anything else.
+async function getOrNull(url, opts) {
+  try {
+    return await get(url, opts);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+// Where GitHub looks for a repo's security policy.
+const SECURITY_POLICY = /^(\.github\/|docs\/)?security\.md$/i;
+
+// What a public repo has in place, from public sources only: private vulnerability reporting, its own security
+// policy, CodeQL and Dependabot updates running, published advisories, and its OpenSSF Scorecard score. Never
+// alerts: open Dependabot, code scanning and secret scanning alerts are unfixed findings, not public.
+export async function securityPosture(fullName, token) {
+  const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
+  const base = `https://api.github.com/repos/${fullName}`;
+  const reporting = await getOrNull(`${base}/private-vulnerability-reporting`, { headers });
+  const tree = await getOrNull(`${base}/git/trees/HEAD?recursive=1`, { headers });
+  const workflows = (await getOrNull(`${base}/actions/workflows?per_page=100`, { headers }))?.workflows ?? [];
+  const advisories = (await getOrNull(`${base}/security-advisories?state=published&per_page=100`, { headers })) ?? [];
+  const active = workflows.filter((w) => w.state === "active");
+  const published = advisories
+    .map((a) => a.published_at)
+    .filter(Boolean)
+    .sort();
+  return {
+    reporting: Boolean(reporting?.enabled),
+    policy: tree?.tree?.find((t) => t.type === "blob" && SECURITY_POLICY.test(t.path))?.path ?? null,
+    codeql: active.some((w) => /codeql/i.test(w.path)),
+    dependabot: active.some((w) => w.path === "dynamic/dependabot/dependabot-updates"),
+    advisories: advisories.length,
+    last_advisory: published.at(-1) ?? null,
+    scorecard: await safe(async () => {
+      const s = await getOrNull(`https://api.securityscorecards.dev/projects/github.com/${fullName}`);
+      return s ? { score: s.score ?? null, date: s.date ?? null } : null;
+    }),
+  };
+}
+
 async function github(org, repo, token) {
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
   const base = `https://api.github.com/repos/${org}/${repo}`;
@@ -338,6 +380,8 @@ export async function collect(cfg, { today = new Date().toISOString().slice(0, 1
       const gh = await safe(() => github(org.github, name, token));
       if (gh === null) continue;
       out.repos[name] = { github: gh };
+      // From 0.5.1. Per repo, not per product: each repo has its own settings, workflows and advisories.
+      if (!gh.error) out.repos[name].security = await safe(() => securityPosture(`${org.github}/${name}`, token));
       home ??= out.repos[name];
       homeName ??= name;
     }

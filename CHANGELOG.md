@@ -9,6 +9,11 @@ title: What's New
 - Open issues by GitHub issue type, collected alongside `open_issues_and_prs`: `issue_types` on a repo's snapshot
   entry (pull requests excluded, lower-cased, an issue with no type set as `unclassified`), and `issueTypes` on
   each component in `stats.json`, summed across a product's repos. Null when a repo has issues disabled.
+- Security posture per public repo, from public sources only: `security` on each repo's snapshot entry (private
+  vulnerability reporting, its own SECURITY.md, CodeQL and Dependabot updates running, published advisories and
+  the OpenSSF Scorecard score), and `security` in `stats.json`, keyed by repo with org lines included, plus the
+  org's own policy from its `.github` repo. Never alerts: open Dependabot, code scanning and secret scanning
+  alerts aren't public.
 
 # 0.5.0
 

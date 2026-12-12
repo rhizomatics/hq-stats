@@ -336,6 +336,23 @@ function latestIssueTypes(snapshots, name) {
   );
 }
 
+// From 0.5.1: the security posture of each repo in the latest snapshot (so public now), unarchived, from the latest
+// snapshot that has one, keyed by repo (org lines included); and the org's own policy (its `.github` repo's), which
+// GitHub shows on repos without one.
+export function securityOf(raw, org) {
+  const repos = {};
+  for (const [name, entry] of Object.entries(raw.at(-1)?.repos ?? {})) {
+    if (entry.github?.archived) continue;
+    const found = [...raw].reverse().find((s) => s.repos?.[name]?.security && !s.repos[name].security.error);
+    if (found) repos[name] = found.repos[name].security;
+  }
+  const orgPolicy = repos[".github"]?.policy;
+  return {
+    orgPolicy: orgPolicy ? `https://github.com/${org}/.github/blob/HEAD/${orgPolicy}` : null,
+    repos: Object.fromEntries(Object.entries(repos).sort(([a], [b]) => a.localeCompare(b))),
+  };
+}
+
 // Description and archive state come from the latest snapshot that has them (collectors before 0.1.0 didn't
 // record them), else the config's own `description`.
 function repoMeta(snapshots, name, product) {
@@ -629,6 +646,7 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
     components,
     websites,
     community,
+    security: securityOf(raw, org.github),
   };
   await mkdir(path.dirname(cfg.outPath), { recursive: true });
   await writeFile(cfg.outPath, `${JSON.stringify(stats)}\n`);
