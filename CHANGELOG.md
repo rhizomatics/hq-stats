@@ -8,6 +8,10 @@ title: What's New
 
 - When the oldest open issue of each type was opened: `issue_oldest` on a repo's snapshot `github`, from the same
   call as `issue_types`, and `issueOldest` on each component in `stats.json`, the earliest across a product's repos.
+- GitHub's top referrers and popular paths, opt-in with `[stats] traffic_sources = true` (off by default: GitHub
+  shows them only to people with push access, so publishing them is each org's choice): `traffic_sources` on a
+  repo's snapshot `github`, and `trafficSources` on each component in `stats.json`, referrers summed across a
+  product's repos. Only published while it's on.
 
 # 0.5.1
 

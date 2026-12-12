@@ -41,6 +41,7 @@ export interface Component {
   health?: Health | null; // from 0.4.0
   issueTypes?: Record<string, number> | null; // from 0.5.1: open issues by GitHub issue type
   issueOldest?: Record<string, string> | null; // from 0.5.2: when the oldest open issue of each type was opened
+  trafficSources?: { referrers: Referrer[]; paths: PopularPath[] } | null; // from 0.5.2, opt-in
 }
 
 // How a product's platform rates it (src/health.js). A source that failed is { error }.
@@ -140,4 +141,17 @@ export interface OrgRepo {
   fork: boolean;
   createdAt: string | null;
   pushedAt: string | null;
+}
+
+// GitHub's 14-day top referring sites and most viewed paths (from 0.5.2, with `[stats] traffic_sources = true`).
+export interface Referrer {
+  referrer: string;
+  count: number;
+  uniques: number;
+}
+export interface PopularPath {
+  path: string;
+  title: string;
+  count: number;
+  uniques: number;
 }

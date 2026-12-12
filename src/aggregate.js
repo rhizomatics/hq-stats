@@ -157,6 +157,7 @@ export function mergeRepos(entries) {
       open_issues_and_prs: sum("open_issues_and_prs"),
       issue_types: mergeIssueTypes(ghs),
       issue_oldest: mergeIssueOldest(ghs),
+      traffic_sources: mergeTrafficSources(ghs),
       discussions: mergeDiscussions(ghs),
       views: mergeTraffic(ghs.map((g) => g.views)),
       clones: mergeTraffic(ghs.map((g) => g.clones)),
@@ -221,6 +222,24 @@ function mergeIssueOldest(ghs) {
   for (const dates of valid)
     for (const [type, d] of Object.entries(dates)) if (!merged[type] || d < merged[type]) merged[type] = d;
   return merged;
+}
+
+// Referrers summed by site and paths put together across a product's repos, most viewed first; absent unless
+// collected.
+function mergeTrafficSources(ghs) {
+  const valid = ghs.map((g) => g.traffic_sources).filter((t) => t && !t.error);
+  if (!valid.length) return undefined;
+  const referrers = {};
+  for (const r of valid.flatMap((t) => t.referrers ?? [])) {
+    const x = (referrers[r.referrer] ??= { referrer: r.referrer, count: 0, uniques: 0 });
+    x.count += r.count;
+    x.uniques += r.uniques;
+  }
+  const byCount = (a, b) => b.count - a.count;
+  return {
+    referrers: Object.values(referrers).sort(byCount),
+    paths: valid.flatMap((t) => t.paths ?? []).sort(byCount),
+  };
 }
 
 // Snapshots re-keyed by product id; legacy history (keyed by repo) likewise.
@@ -642,6 +661,15 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
           .reverse()
           .find((s) => s.repos[name]?.github?.issue_oldest && !s.repos[name].github.issue_oldest.error)?.repos[name]
           .github.issue_oldest ?? null,
+      // From 0.5.2, with `[stats] traffic_sources = true`: GitHub's 14-day top referrers and paths, from the latest
+      // snapshot that has them; null otherwise, so turning it off stops publishing what was collected before.
+      trafficSources: !cfg.trafficSources
+        ? null
+        : ([...snapshots]
+            .reverse()
+            .find((s) => s.repos[name]?.github?.traffic_sources && !s.repos[name].github.traffic_sources.error)?.repos[
+            name
+          ].github.traffic_sources ?? null),
       discussions: discussionCounts(
         [...snapshots].reverse().find((s) => Array.isArray(s.repos[name]?.github?.discussions))?.repos[name].github
           .discussions,
