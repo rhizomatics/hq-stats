@@ -56,6 +56,16 @@ export function classifyIssues(issues) {
   return { ...counts };
 }
 
+// From 0.5.2: when the oldest open issue of each type (as classifyIssues names them) was opened.
+export function oldestIssues(issues) {
+  const oldest = Object.create(null);
+  for (const i of issues.filter((i) => !i.pull_request && i.created_at)) {
+    const type = i.type?.name?.toLowerCase() ?? "unclassified";
+    if (!oldest[type] || i.created_at < oldest[type]) oldest[type] = i.created_at;
+  }
+  return { ...oldest };
+}
+
 const DISCUSSIONS_QUERY = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     discussions(first: 100, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
@@ -162,6 +172,13 @@ export async function securityPosture(fullName, token) {
   };
 }
 
+// Open issues counted and dated by type, from one call. Both null with issues off; both the error when the call fails.
+async function issueFigures(url, headers) {
+  const issues = url ? await safe(() => get(url, { headers })) : null;
+  const from = (f) => (!Array.isArray(issues) ? issues : f(issues));
+  return { issue_types: from(classifyIssues), issue_oldest: from(oldestIssues) };
+}
+
 async function github(org, repo, token) {
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
   const base = `https://api.github.com/repos/${org}/${repo}`;
@@ -177,9 +194,7 @@ async function github(org, repo, token) {
     watchers: info.subscribers_count,
     open_issues_and_prs: info.open_issues_count,
     // From 0.5.1. A product's issues may be fewer than 100; a repo with more would need paging, as releases does.
-    issue_types: info.has_issues
-      ? await safe(async () => classifyIssues(await get(`${base}/issues?state=open&per_page=100`, { headers })))
-      : null,
+    ...(await issueFigures(info.has_issues ? `${base}/issues?state=open&per_page=100` : null, headers)),
     // From 0.5.1: open discussions, or null with discussions off.
     discussions: info.has_discussions ? await safe(() => discussions(org, repo, token)) : null,
     // Daily breakdowns for the last 14 days; overlapping snapshots are de-duplicated by date in `build`.
@@ -498,7 +513,9 @@ export async function collect(cfg, { today = new Date().toISOString().slice(0, 1
     Object.entries(e).flatMap(([k, v]) => [
       ...(v?.error && k !== "release_stats" ? [`${n}.${k}`] : []), // its tags are checked below, and one can be "error"
       ...(k === "github"
-        ? ["views", "clones", "issue_types", "discussions"].filter((t) => v?.[t]?.error).map((t) => `${n}.github.${t}`)
+        ? ["views", "clones", "issue_types", "issue_oldest", "discussions"]
+            .filter((t) => v?.[t]?.error)
+            .map((t) => `${n}.github.${t}`)
         : []),
       ...(k === "release_stats"
         ? Object.keys(v)

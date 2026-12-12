@@ -55,6 +55,7 @@ url = "https://blog.example.org"
           archived: false,
           stars: 3,
           issue_types: { bug: 2, unclassified: 1 },
+          issue_oldest: { bug: "2025-12-01T00:00:00Z" },
           discussions: [{ answerable: true, answered: false, author_association: "NONE" }],
           views: [{ timestamp: `${date}T00:00:00Z`, count: 1, uniques: 1 }],
           clones: [],
