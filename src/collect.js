@@ -10,6 +10,10 @@
 //     traffic API. Without traffic access, views and clones are recorded as errors and the rest still works.
 //   GOATCOUNTER_TOKEN: an API key with "Read statistics", for products with a `website` artefact. Optional.
 //
+// GitHub's top referrers and popular paths (where a repo's visitors come from, and what they read) are collected only
+// with `[stats] traffic_sources = true`: they're only shown to people with push access, so publishing them is each
+// org's own choice.
+//
 // Snapshots are keyed by repo. A product's channel figures (npm, PyPI, GHCR, HA installs, page views) go on its first
 // public repo's entry; a product of several repos is put together again at build time.
 //
@@ -179,7 +183,17 @@ async function issueFigures(url, headers) {
   return { issue_types: from(classifyIssues), issue_oldest: from(oldestIssues) };
 }
 
-async function github(org, repo, token) {
+// The 14-day top 10 referring sites and most viewed paths of a repo, as GitHub's traffic API gives them.
+async function trafficSources(base, headers) {
+  const referrers = await get(`${base}/traffic/popular/referrers`, { headers });
+  const paths = await get(`${base}/traffic/popular/paths`, { headers });
+  return {
+    referrers: referrers.map((r) => ({ referrer: r.referrer, count: r.count, uniques: r.uniques })),
+    paths: paths.map((p) => ({ path: p.path, title: p.title ?? "", count: p.count, uniques: p.uniques })),
+  };
+}
+
+async function github(org, repo, token, { sources = false } = {}) {
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
   const base = `https://api.github.com/repos/${org}/${repo}`;
   const info = await get(base, { headers });
@@ -200,6 +214,8 @@ async function github(org, repo, token) {
     // Daily breakdowns for the last 14 days; overlapping snapshots are de-duplicated by date in `build`.
     views: await safe(() => traffic("views")),
     clones: await safe(() => traffic("clones")),
+    // From 0.5.2, with `[stats] traffic_sources = true`.
+    ...(sources && { traffic_sources: await safe(() => trafficSources(base, headers)) }),
     release_assets: Object.fromEntries(
       releases.map((r) => [r.tag_name, Object.fromEntries(r.assets.map((a) => [a.name, a.download_count]))]),
     ),
@@ -463,7 +479,7 @@ export async function collect(cfg, { today = new Date().toISOString().slice(0, 1
     let home = null;
     let homeName = null;
     for (const name of product.repos) {
-      const gh = await safe(() => github(org.github, name, token));
+      const gh = await safe(() => github(org.github, name, token, { sources: cfg.trafficSources }));
       if (gh === null) continue;
       out.repos[name] = { github: gh };
       // From 0.5.1. Per repo, not per product: each repo has its own settings, workflows and advisories.
@@ -513,7 +529,7 @@ export async function collect(cfg, { today = new Date().toISOString().slice(0, 1
     Object.entries(e).flatMap(([k, v]) => [
       ...(v?.error && k !== "release_stats" ? [`${n}.${k}`] : []), // its tags are checked below, and one can be "error"
       ...(k === "github"
-        ? ["views", "clones", "issue_types", "issue_oldest", "discussions"]
+        ? ["views", "clones", "issue_types", "issue_oldest", "discussions", "traffic_sources"]
             .filter((t) => v?.[t]?.error)
             .map((t) => `${n}.github.${t}`)
         : []),

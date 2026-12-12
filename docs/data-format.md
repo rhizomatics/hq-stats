@@ -54,6 +54,11 @@ aggregate turns them into series.
         ],
         "views": [{ "timestamp": "2026-11-05T00:00:00Z", "count": 12, "uniques": 4 }], // last 14 days
         "clones": [{ "timestamp": "2026-11-05T00:00:00Z", "count": 30, "uniques": 9 }], // last 14 days
+        "traffic_sources": {
+          // from 0.5.2, only with [stats] traffic_sources = true: GitHub's top 10 of the last 14 days
+          "referrers": [{ "referrer": "github.com", "count": 40, "uniques": 9 }],
+          "paths": [{ "path": "/<org>/<repo>", "title": "…", "count": 70, "uniques": 12 }],
+        },
         "release_assets": { "<tag>": { "<asset name>": 123 } }, // lifetime download counts, latest 100 releases
       },
       "npm": { "last_week": 120, "last_month": 480 },
@@ -207,6 +212,7 @@ Written by `hq-stats build`. What the pages show, and the interface for your own
 | `health`                                        | from 0.4.0: its platform's rating from the latest snapshot that has one, as in the snapshot (`homeassistant`, `signalk`), or null                                                                                       |
 | `issueTypes`                                    | from 0.5.1: open issues by GitHub issue type, summed across its repos, from the latest snapshot that collected them; null with issues disabled                                                                          |
 | `issueOldest`                                   | from 0.5.2: when the oldest open issue of each type was opened, across its repos; null with issues disabled                                                                                                             |
+| `trafficSources`                                | from 0.5.2, only with `[stats] traffic_sources = true`: `{ referrers, paths }`, GitHub's 14-day top 10s, else null                                                                                                      |
 
 ### Website
 
