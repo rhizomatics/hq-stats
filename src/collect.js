@@ -56,6 +56,112 @@ export function classifyIssues(issues) {
   return { ...counts };
 }
 
+const DISCUSSIONS_QUERY = `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    discussions(first: 100, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      nodes {
+        number url createdAt updatedAt isAnswered authorAssociation
+        category { name isAnswerable }
+        comments(last: 1) { totalCount nodes { authorAssociation createdAt } }
+      }
+    }
+  }
+}`;
+
+// A repo's open discussions, the latest 100 updated, through GraphQL (there's no REST API for them). No titles or
+// logins: who last spoke is kept as their association with the repo, enough to tell a maintainer's reply from a
+// user still waiting.
+export async function discussions(owner, name, token) {
+  const res = await get("https://api.github.com/graphql", {
+    headers: { Authorization: `Bearer ${token}` },
+    body: { query: DISCUSSIONS_QUERY, variables: { owner, name } },
+  });
+  if (res.errors?.length) throw new Error(`GraphQL: ${res.errors.map((e) => e.message).join("; ")}`);
+  return (res.data?.repository?.discussions?.nodes ?? []).map((d) => {
+    const last = d.comments?.nodes?.[0];
+    return {
+      number: d.number,
+      url: d.url,
+      category: d.category?.name ?? null,
+      answerable: Boolean(d.category?.isAnswerable),
+      answered: Boolean(d.isAnswered),
+      created_at: d.createdAt,
+      updated_at: d.updatedAt,
+      author_association: d.authorAssociation,
+      comments: d.comments?.totalCount ?? 0,
+      last_comment_association: last?.authorAssociation ?? null,
+      last_comment_at: last?.createdAt ?? null,
+    };
+  });
+}
+
+// The org's public repos, every page. Public only: a private repo's name is never written.
+export async function orgRepos(org, token) {
+  const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
+  const out = [];
+  for (let page = 1; ; page += 1) {
+    const repos = await get(`https://api.github.com/orgs/${org}/repos?type=public&per_page=100&page=${page}`, {
+      headers,
+    });
+    out.push(
+      ...repos
+        .filter((r) => r.visibility === "public" && !r.private)
+        .map((r) => ({
+          name: r.name,
+          archived: Boolean(r.archived),
+          fork: Boolean(r.fork),
+          description: r.description ?? "",
+          created_at: r.created_at,
+          pushed_at: r.pushed_at,
+          has_discussions: Boolean(r.has_discussions),
+        })),
+    );
+    if (repos.length < 100) return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+}
+
+// A GET that answers null for a 404 (a setting, file or score that isn't there) and throws for anything else.
+async function getOrNull(url, opts) {
+  try {
+    return await get(url, opts);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+// Where GitHub looks for a repo's security policy.
+const SECURITY_POLICY = /^(\.github\/|docs\/)?security\.md$/i;
+
+// What a public repo has in place, from public sources only: private vulnerability reporting, its own security
+// policy, CodeQL and Dependabot updates running, published advisories, and its OpenSSF Scorecard score. Never
+// alerts: open Dependabot, code scanning and secret scanning alerts are unfixed findings, not public.
+export async function securityPosture(fullName, token) {
+  const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
+  const base = `https://api.github.com/repos/${fullName}`;
+  const reporting = await getOrNull(`${base}/private-vulnerability-reporting`, { headers });
+  const tree = await getOrNull(`${base}/git/trees/HEAD?recursive=1`, { headers });
+  const workflows = (await getOrNull(`${base}/actions/workflows?per_page=100`, { headers }))?.workflows ?? [];
+  const advisories = (await getOrNull(`${base}/security-advisories?state=published&per_page=100`, { headers })) ?? [];
+  const active = workflows.filter((w) => w.state === "active");
+  const published = advisories
+    .map((a) => a.published_at)
+    .filter(Boolean)
+    .sort();
+  return {
+    reporting: Boolean(reporting?.enabled),
+    policy: tree?.tree?.find((t) => t.type === "blob" && SECURITY_POLICY.test(t.path))?.path ?? null,
+    codeql: active.some((w) => /codeql/i.test(w.path)),
+    dependabot: active.some((w) => w.path === "dynamic/dependabot/dependabot-updates"),
+    advisories: advisories.length,
+    last_advisory: published.at(-1) ?? null,
+    scorecard: await safe(async () => {
+      const s = await getOrNull(`https://api.securityscorecards.dev/projects/github.com/${fullName}`);
+      return s ? { score: s.score ?? null, date: s.date ?? null } : null;
+    }),
+  };
+}
+
 async function github(org, repo, token) {
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
   const base = `https://api.github.com/repos/${org}/${repo}`;
@@ -74,6 +180,8 @@ async function github(org, repo, token) {
     issue_types: info.has_issues
       ? await safe(async () => classifyIssues(await get(`${base}/issues?state=open&per_page=100`, { headers })))
       : null,
+    // From 0.5.1: open discussions, or null with discussions off.
+    discussions: info.has_discussions ? await safe(() => discussions(org, repo, token)) : null,
     // Daily breakdowns for the last 14 days; overlapping snapshots are de-duplicated by date in `build`.
     views: await safe(() => traffic("views")),
     clones: await safe(() => traffic("clones")),
@@ -295,7 +403,12 @@ export async function collect(cfg, { today = new Date().toISOString().slice(0, 1
   const haInstalls = await safe(() => get("https://analytics.home-assistant.io/custom_integrations.json"));
   const health = await healthSources(cfg.products);
 
-  const out = { collected_at: new Date().toISOString().replace(/\.\d+Z$/, "+00:00"), repos: {} };
+  const out = {
+    collected_at: new Date().toISOString().replace(/\.\d+Z$/, "+00:00"),
+    // From 0.5.1: every public repo of the org, configured or not, so a new one can be spotted.
+    org_repos: await safe(() => orgRepos(org.github, token)),
+    repos: {},
+  };
   // The channels a product or community project publishes to, onto its snapshot entry. `home` is the repo, as
   // owner/name, for release stats without a `repo` of their own; `homePublic`, whether this run has already found it
   // public. `label` names the product or project in logs.
@@ -338,6 +451,8 @@ export async function collect(cfg, { today = new Date().toISOString().slice(0, 1
       const gh = await safe(() => github(org.github, name, token));
       if (gh === null) continue;
       out.repos[name] = { github: gh };
+      // From 0.5.1. Per repo, not per product: each repo has its own settings, workflows and advisories.
+      if (!gh.error) out.repos[name].security = await safe(() => securityPosture(`${org.github}/${name}`, token));
       home ??= out.repos[name];
       homeName ??= name;
     }
@@ -382,7 +497,9 @@ export async function collect(cfg, { today = new Date().toISOString().slice(0, 1
   const errors = sections.flatMap(([n, e]) =>
     Object.entries(e).flatMap(([k, v]) => [
       ...(v?.error && k !== "release_stats" ? [`${n}.${k}`] : []), // its tags are checked below, and one can be "error"
-      ...(k === "github" ? ["views", "clones"].filter((t) => v?.[t]?.error).map((t) => `${n}.github.${t}`) : []),
+      ...(k === "github"
+        ? ["views", "clones", "issue_types", "discussions"].filter((t) => v?.[t]?.error).map((t) => `${n}.github.${t}`)
+        : []),
       ...(k === "release_stats"
         ? Object.keys(v)
             .filter((tag) => v[tag]?.error)
@@ -390,6 +507,7 @@ export async function collect(cfg, { today = new Date().toISOString().slice(0, 1
         : []),
     ]),
   );
+  if (out.org_repos?.error) errors.unshift("org_repos");
   const shown = path.relative(process.cwd(), dest);
   log(`wrote ${shown.startsWith("..") ? dest : shown}${errors.length ? `; errors: ${errors.join(", ")}` : ""}`);
   return { dest, snapshot: out, errors };

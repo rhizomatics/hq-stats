@@ -156,6 +156,7 @@ export function mergeRepos(entries) {
       watchers: sum("watchers"),
       open_issues_and_prs: sum("open_issues_and_prs"),
       issue_types: mergeIssueTypes(ghs),
+      discussions: mergeDiscussions(ghs),
       views: mergeTraffic(ghs.map((g) => g.views)),
       clones: mergeTraffic(ghs.map((g) => g.clones)),
       release_assets: assets,
@@ -171,6 +172,44 @@ function mergeIssueTypes(ghs) {
   const merged = {};
   for (const counts of valid) for (const [type, n] of Object.entries(counts)) merged[type] = (merged[type] ?? 0) + n;
   return merged;
+}
+
+// Open discussions across a product's repos; null when none of them has discussions on.
+function mergeDiscussions(ghs) {
+  const valid = ghs.map((g) => g.discussions).filter(Array.isArray);
+  return valid.length ? valid.flat() : null;
+}
+
+// Who counts as having replied: the repo's owner, the org's members and its collaborators.
+const MAINTAINER = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+
+// From 0.5.1: a product's open discussions, counted: `unanswered` in a Q&A category without an accepted answer,
+// `awaitingReply` not answered and last spoken in (the last comment, or the post itself) by someone other than a
+// maintainer. Null when discussions are off or weren't collected.
+export function discussionCounts(list) {
+  if (!Array.isArray(list)) return null;
+  return {
+    open: list.length,
+    unanswered: list.filter((d) => d.answerable && !d.answered).length,
+    awaitingReply: list.filter(
+      (d) => !d.answered && !MAINTAINER.has(d.last_comment_association ?? d.author_association),
+    ).length,
+  };
+}
+
+// From 0.5.1: the org's public repos from the latest snapshot that listed them, or null before any did.
+export function orgReposOf(raw) {
+  const list = [...raw].reverse().find((s) => Array.isArray(s.org_repos))?.org_repos;
+  return list
+    ? list.map((r) => ({
+        name: r.name,
+        description: r.description ?? "",
+        archived: Boolean(r.archived),
+        fork: Boolean(r.fork),
+        createdAt: r.created_at ?? null,
+        pushedAt: r.pushed_at ?? null,
+      }))
+    : null;
 }
 
 // Snapshots re-keyed by product id; legacy history (keyed by repo) likewise.
@@ -334,6 +373,23 @@ function latestIssueTypes(snapshots, name) {
   return (
     [...snapshots].reverse().find((s) => s.repos[name]?.github?.issue_types)?.repos[name].github.issue_types ?? null
   );
+}
+
+// From 0.5.1: the security posture of each repo in the latest snapshot (so public now), unarchived, from the latest
+// snapshot that has one, keyed by repo (org lines included); and the org's own policy (its `.github` repo's), which
+// GitHub shows on repos without one.
+export function securityOf(raw, org) {
+  const repos = {};
+  for (const [name, entry] of Object.entries(raw.at(-1)?.repos ?? {})) {
+    if (entry.github?.archived) continue;
+    const found = [...raw].reverse().find((s) => s.repos?.[name]?.security && !s.repos[name].security.error);
+    if (found) repos[name] = found.repos[name].security;
+  }
+  const orgPolicy = repos[".github"]?.policy;
+  return {
+    orgPolicy: orgPolicy ? `https://github.com/${org}/.github/blob/HEAD/${orgPolicy}` : null,
+    repos: Object.fromEntries(Object.entries(repos).sort(([a], [b]) => a.localeCompare(b))),
+  };
 }
 
 // Description and archive state come from the latest snapshot that has them (collectors before 0.1.0 didn't
@@ -568,6 +624,11 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
       family: p.line,
       repos,
       description: meta.description,
+      // From 0.5.1: open discussions counted, from the latest snapshot that collected them.
+      discussions: discussionCounts(
+        [...snapshots].reverse().find((s) => Array.isArray(s.repos[name]?.github?.discussions))?.repos[name].github
+          .discussions,
+      ),
       url: `https://github.com/${org.github}/${repos[0] ?? p.repos[0]}`,
       major: p.significance === "major",
       channels: Object.keys(downloads),
@@ -629,6 +690,8 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
     components,
     websites,
     community,
+    security: securityOf(raw, org.github),
+    orgRepos: orgReposOf(raw),
   };
   await mkdir(path.dirname(cfg.outPath), { recursive: true });
   await writeFile(cfg.outPath, `${JSON.stringify(stats)}\n`);
