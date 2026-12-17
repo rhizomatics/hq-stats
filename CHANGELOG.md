@@ -12,6 +12,14 @@ title: What's New
   are right from the first read; without it they come from the difference between reads, from the second.
   `stats.json` gains `releaseFiles`.
 
+## 🐛 Fixes
+
+- The 7- and 30-day downloads no longer look complete while one of a component's channels has no figures yet,
+  such as a new npm package next to a HACS channel with history. `kpis.downloadsPending` (new) lists those channels.
+  The component's page names them under its KPIs, the Downloads table marks its figures with `*`, and the org's
+  and the community's totals say how many aren't fully counted yet.
+- The Downloads table shows "–" for a component that has no figures yet, like its own page, rather than 0.
+
 # 0.5.3
 
 ## 🐛 Fixes

@@ -14,6 +14,8 @@ const used = CHANNELS.filter((ch) => projects.some((p) => p.channels.includes(ch
 const downloads = downloadsSpecs(combinedDownloads(projects));
 const sum = (f: (p: CommunityProject) => number | null) => projects.reduce((n, p) => n + (f(p) ?? 0), 0);
 const counted = projects.some((p) => p.kpis.downloads30 != null);
+const incomplete = projects.filter((p) => (p.kpis.downloadsPending?.length ?? 0) > 0).length;
+const channelsNote = used.map((c) => c.label).join(', ') + (incomplete ? `; ${incomplete} not fully counted yet` : '');
 const lifetime = (p: CommunityProject) => {
   const known = Object.values(p.kpis.totals).filter((v): v is number => Number.isFinite(v));
   return known.length ? known.reduce((a, b) => a + b, 0) : null;
@@ -31,7 +33,7 @@ const day = (t: string) => t.slice(0, 10);
     <>
       <div class="kpis">
         <Kpi label="Community projects" value={fmt(projects.length)} />
-        {used.length > 0 && <Kpi label="Downloads, last 30 days" value={counted ? fmt(sum((p) => p.kpis.downloads30)) : '–'} note={used.map((c) => c.label).join(', ')} />}
+        {used.length > 0 && <Kpi label="Downloads, last 30 days" value={counted ? fmt(sum((p) => p.kpis.downloads30)) : '–'} note={channelsNote} />}
         <Kpi label="GitHub stars" value={fmt(sum((p) => p.kpis.stars))} />
       </div>
 
