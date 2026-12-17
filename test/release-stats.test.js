@@ -78,6 +78,17 @@ test("releaseStats: daily keeps the last 366 days of downloads per file, and is 
   assert.equal(Object.hasOwn(await releaseStats("me/data", "nws-latest", "t", "2026-11-23"), "daily"), false);
 });
 
+test("releaseStats: a file written before the 366 days kept spreads its live downloads over all of them, not onto the day of the read", async () => {
+  mockGithub({
+    [`${API}/releases/tags/nws-latest`]: release([statsAsset, { id: 11, name: "a.grb2", download_count: 369 }]),
+    [`${API}/releases/assets/99`]: JSON.stringify({ ...stats, updated: "2024-06-01T00:00:00Z", daily: {} }),
+  });
+  const r = await releaseStats("me/data", "nws-latest", "t", "2026-11-23");
+  const days = Object.keys(r.daily).sort();
+  assert.deepEqual([days.length, days[0], days.at(-1)], [366, "2025-11-23", "2026-11-23"]);
+  assert.deepEqual(r.daily["2026-11-23"], { "a.grb2": 1 });
+});
+
 test("releaseStats: stats files in the totals are left out; any asset name, `constructor` included", async () => {
   mockGithub({
     [`${API}/releases/tags/nws-latest`]: release([statsAsset, { id: 31, name: "constructor", download_count: 4 }]),

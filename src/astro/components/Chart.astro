@@ -1,6 +1,7 @@
 ---
 // One chart: a canvas drawn by src/scripts/charts.ts from the embedded spec, a caption, and a
-// table of the same numbers. `views` holds alternative specs (e.g. weekly / daily) with a toggle.
+// table of the same numbers. `views` holds alternative specs (e.g. weekly / daily) with a toggle. The table follows
+// the chart: newest first for a time axis, top to bottom for a horizontal one (rows already in rank order).
 import type { ChartSpec } from '../usage';
 import { fmt } from '../usage';
 
@@ -32,7 +33,7 @@ const first = views[names[0]];
       <table>
         <thead><tr><th scope="col"></th>{first.datasets.map((d) => <th scope="col">{d.label}</th>)}</tr></thead>
         <tbody>
-          {[...first.labels.keys()].reverse().map((i) => (
+          {(first.horizontal ? [...first.labels.keys()] : [...first.labels.keys()].reverse()).map((i) => (
             <tr><th scope="row">{first.labels[i]}</th>{first.datasets.map((d) => <td>{fmt(d.data[i])}</td>)}</tr>
           ))}
         </tbody>
