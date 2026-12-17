@@ -128,7 +128,19 @@ export function loadConfig({ config, data, legacy, out, warn = console.warn } = 
     // From 0.7.0: what `collect --current` refreshes (RFC 0001); off unless listed.
     currentDomains: currentDomains(stats.current),
     actionKinds: actionKinds(stats.actions),
+    // From 0.8.0 (RFC 0002): where `collect --private` writes, and the platform packages whose advisories it reads.
+    privateDir: stats.private_dir ? path.resolve(dir, stats.private_dir) : null,
+    securityWatch: securityWatch(model.settings.security_watch),
   };
+}
+
+// `[[security_watch]]`: { ecosystem, package } tables, the advisory API's ecosystem names (pip, npm).
+function securityWatch(value) {
+  const list = value == null ? [] : Array.isArray(value) ? value : [value];
+  for (const w of list)
+    if (!isTable(w) || typeof w.ecosystem !== "string" || typeof w.package !== "string")
+      throw new Error("[[security_watch]]: each entry needs ecosystem and package");
+  return list;
 }
 
 // `[stats] current`: the domains `collect --current` refreshes, and `collect` refreshes after the daily snapshot.

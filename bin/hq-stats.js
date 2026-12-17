@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // hq-stats: collect daily usage snapshots and build the public aggregate behind the Usage pages.
+import path from "node:path";
 import { parseArgs } from "node:util";
-import { aggregate, collect, collectCurrent, loadConfig, migrate } from "../src/index.js";
+import { aggregate, collect, collectCurrent, collectPrivate, loadConfig, migrate } from "../src/index.js";
 
 const HELP = `Usage: hq-stats <command> [options]
 
@@ -11,6 +12,9 @@ Commands:
   collect --current [domain...]
             refresh only those domains (default: [stats] current) in <data_dir>/current/, as often as you like;
             the daily snapshot is left alone. Domains: actions (GitHub Actions state per repo)
+  collect --private [--out <dir>]
+            snapshot what must not be published (security alerts of every repo, private repos, advisories for
+            [[security_watch]]) to <dir>/YYYY-MM-DD.json (default: [stats] private_dir); never the data dir
   build     write the public aggregate (stats.json) from the snapshots, for the pages or your own use
   migrate   write hq.toml, products.toml and community.toml from a repos.toml (into its directory, or --out)
 
@@ -20,6 +24,7 @@ Options:
   --data <dir>      snapshot directory (default: [stats] data_dir, or data/stats next to repos.toml)
   --legacy <file>   history from the retired hacs-downloads site (default: [stats] legacy_hacs)
   --out <path>      build: where stats.json goes (default: [stats] out, or stats.json beside the data dir);
+                    collect --private: the private snapshot directory (default: [stats] private_dir);
                     migrate: the directory for the new files (default: repos.toml's)
   --offline         build without live npm, PyPI and Home Assistant calls (snapshot figures only)
   --force           migrate: overwrite existing files
@@ -36,6 +41,7 @@ const { values, positionals } = parseArgs({
     out: { type: "string" },
     offline: { type: "boolean", default: false },
     current: { type: "boolean", default: false },
+    private: { type: "boolean", default: false },
     force: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
@@ -49,7 +55,12 @@ if (values.help || !command) {
 
 try {
   if (command === "migrate") await migrate({ config: values.config, out: values.out, force: values.force });
-  else if (command === "collect" && values.current) {
+  else if (command === "collect" && values.private) {
+    if (values.current) throw new Error("--private and --current don't mix");
+    const { out, ...rest } = values;
+    const cfg = loadConfig(rest);
+    await collectPrivate(cfg, out ? { dir: path.resolve(out) } : {});
+  } else if (command === "collect" && values.current) {
     const cfg = loadConfig(values);
     const domains = positionals.slice(1);
     const { errors } = await collectCurrent(cfg, domains.length ? { domains } : {});

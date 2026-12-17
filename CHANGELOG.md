@@ -2,6 +2,21 @@
 title: What's New
 ---
 
+# 0.8.0
+
+## ✨ Enhancements
+
+- `hq-stats collect --private` ([RFC 0002](docs/developer/rfcs/0002-private-collection.md)): what must not be
+  published, in a directory of its own (`[stats] private_dir` or `--out`), never in or under the data directory.
+  - Open Dependabot, code scanning and secret scanning alerts of every unarchived repo, private ones included
+    (never a secret's value), with EPSS and the date CISA's KEV catalog added each CVE.
+  - The org's private repos.
+  - Reviewed advisories of the last 30 days for each `[[security_watch]]` package in `hq.toml`.
+  - OSV's text for every CVE or GHSA id in an open alert, with Debian's fixed versions for a CVE.
+  - Every page of each list, following GitHub's `Link` header.
+  - The format of HQ's former `collect_github.py`, which it replaces.
+- HTTP requests time out after 30 seconds, by default.
+
 # 0.7.0
 
 ## ✨ Enhancements
