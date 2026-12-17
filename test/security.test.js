@@ -1,6 +1,6 @@
 // Public security posture per repo (src/collect.js's securityPosture) and stats.json's `security`.
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, test } from "node:test";
@@ -111,6 +111,21 @@ test("collect: a private repo gets no security lookups at all", async () => {
   const { snapshot } = await collect(cfg, { today: "2026-01-01", log: () => {} });
   assert.equal(snapshot.repos.data, undefined);
   assert.ok(!calls.some((u) => u.includes("private-vulnerability-reporting") || u.includes("securityscorecards")));
+});
+
+test("collect: a second run on the same day replaces that day's snapshot", async () => {
+  const cfg = {
+    ...fromLayout({ hq: { org: { github: "me" } }, products: { data: {} } }),
+    dataDir: await mkdtemp(path.join(tmpdir(), "hq-stats-")),
+  };
+  process.env.GITHUB_TOKEN ??= "t";
+  mock({ ...everything, [API]: { private: false, stargazers_count: 1 }, [`${API}/releases?per_page=100`]: [] });
+  await collect(cfg, { today: "2026-01-01", log: () => {} });
+  mock({ ...everything, [API]: { private: true } });
+  await collect(cfg, { today: "2026-01-01", log: () => {} });
+  assert.deepEqual(await readdir(cfg.dataDir), ["2026-01-01.json"]);
+  const written = JSON.parse(await readFile(path.join(cfg.dataDir, "2026-01-01.json"), "utf8"));
+  assert.equal(written.repos.data, undefined);
 });
 
 test("securityOf: repos in the latest snapshot, unarchived, latest posture without an error; the org's policy", () => {

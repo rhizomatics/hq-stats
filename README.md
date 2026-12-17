@@ -54,6 +54,11 @@ data_dir = "data/stats" # snapshots (default)
 out = "data/stats.json" # the aggregate `build` writes (default: next to data_dir)
 traffic_sources = false # true also publishes GitHub's top referrers and popular paths (see below)
 current = [] # ["actions"] also keeps GitHub Actions state per repo, refreshed as often as you like (see below)
+private_dir = "../my-private-repo/data/github" # where collect --private writes (see below); never inside data_dir
+
+[[security_watch]] # optional, any number: packages your users run but you don't patch; collect --private reads their advisories
+ecosystem = "npm" # the GitHub advisory API's name: pip, npm, …
+package = "some-platform"
 
 [stats.actions] # optional: what workflows are for, by file name; any other is a build
 quality = ["codeql.yml", "scorecard.yml"] # security and dependency checks
@@ -184,6 +189,16 @@ that can't be read keeps its last state, and the command exits 1.
 `[stats.actions]` sorts workflows by what they're for, so a failing security scan never shows as a broken build:
 each kind gets a state of its own. Without it, every workflow is a build.
 
+### Security alerts, kept private
+
+`hq-stats collect --private` writes what must not be published to `[stats] private_dir` (or `--out <dir>`), one file
+a day: the open Dependabot, code scanning and secret scanning alerts of every repo in the org, private ones included
+(never a secret's value), your private repos, and the last 30 days' advisories for each `[[security_watch]]` package,
+with EPSS, CISA's known-exploited date and OSV's text for each advisory. It refuses to write in or under the data
+directory, and `build` never reads it: keep it in a private repo. Its token needs read access to Dependabot alerts,
+code scanning alerts and secret scanning alerts; anything it can't read is recorded as an error and the rest is kept.
+The format is in [docs/data-format.md](docs/data-format.md#private-snapshot).
+
 ### Pages
 
 In an Astro site with [Starlight](https://starlight.astro.build/):
@@ -229,6 +244,8 @@ versioned with the package; a breaking change to either is a major version.
 hq-stats collect   snapshot every public repo of every product (run daily), then refresh [stats] current
 hq-stats collect --current [domain...]
                    refresh only the current domains (default: [stats] current), as often as you like
+hq-stats collect --private [--out <dir>]
+                   snapshot security alerts, private repos and watched advisories to [stats] private_dir
 hq-stats build     write stats.json from the snapshots
 hq-stats migrate   write hq.toml, products.toml and community.toml from a repos.toml
 
@@ -236,7 +253,7 @@ hq-stats migrate   write hq.toml, products.toml and community.toml from a repos.
                     (default: $HQ_CONFIG, $REPOS_TOML, then . and ..; hq.toml before repos.toml)
   --data <dir>      snapshot directory
   --legacy <file>   history from the retired hacs-downloads site, if you have it
-  --out <path>      where build writes stats.json; where migrate writes the new files
+  --out <path>      where build writes stats.json; collect --private, its snapshots; migrate, the new files
   --offline         build from snapshots only, without live npm, PyPI and Home Assistant calls
   --force           migrate over existing files
 ```

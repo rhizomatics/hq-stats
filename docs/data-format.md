@@ -340,3 +340,106 @@ separate failure streaks in 7 days and a failure in the last 24 hours. Recovered
 24 hours, or 3 or more streaks in the week but none in the last day. Green: anything else. Runs from pull requests and
 Dependabot branches don't count, nor do cancelled, skipped or neutral ones; nor do disabled workflows or Copilot's
 reviews.
+
+## Private snapshot
+
+From 0.8.0 ([RFC 0002](developer/rfcs/0002-private-collection.md)). What `collect --private` writes to
+`<dir>/YYYY-MM-DD.json` (`--out`, or `[stats] private_dir`), never into the data directory. Nothing in it is public: keep
+it in a private repo. The format is that of HQ's former `collect_github.py`. Any source that couldn't be read is
+`{ "error": "HTTP 403" }` in place of its list.
+
+```jsonc
+{
+  "collected_at": "2026-12-17T10:12:00+00:00",
+  "org_repos": [
+    // private and internal repos only: the public ones are the daily snapshot's org_repos
+    {
+      "name": "…",
+      "archived": false,
+      "fork": false,
+      "visibility": "private",
+      "created_at": "…",
+      "pushed_at": "…",
+      "description": null,
+    },
+  ],
+  "kev": { "released": "2026-12-16T…", "count": 1484 }, // CISA's KEV catalog, or { "error" }
+  "advisories": {
+    // per [[security_watch]] entry, "<ecosystem>/<package>": reviewed advisories published in the last 30 days
+    "npm/signalk-server": [
+      {
+        "ghsa": "GHSA-…",
+        "cve": "CVE-…",
+        "severity": "high",
+        "cvss": 7.5,
+        "epss": 0.0004,
+        "kev_added": null, // date KEV added it
+        "summary": "…",
+        "published_at": "…",
+        "affected": [{ "package": "signalk-server", "range": "< 2.1.0", "patched": "2.1.0" }],
+        "url": "https://github.com/advisories/GHSA-…",
+      },
+    ],
+  },
+  "repos": {
+    // every unarchived repo of the org, private ones included: open alerts
+    "<repo>": {
+      "dependabot_alerts": [
+        {
+          "number": 3,
+          "severity": "high",
+          "package": "…",
+          "ecosystem": "pip",
+          "manifest": "uv.lock",
+          "relationship": "transitive",
+          "scope": "runtime",
+          "summary": "…",
+          "ghsa": "GHSA-…",
+          "cve": "CVE-…",
+          "epss": 0.01,
+          "kev_added": null,
+          "patched": "2.0",
+          "created_at": "…",
+          "url": "…",
+        },
+      ],
+      "code_scanning_alerts": [
+        {
+          "number": 7,
+          "rule": "…",
+          "severity": "high",
+          "description": "…",
+          "path": "…",
+          "tool": "CodeQL",
+          "created_at": "…",
+          "url": "…",
+        },
+      ],
+      "secret_scanning_alerts": [
+        // never the secret itself
+        {
+          "number": 1,
+          "type": "GitHub Personal Access Token",
+          "push_protection_bypassed": false,
+          "created_at": "…",
+          "url": "…",
+        },
+      ],
+    },
+  },
+  "advisory_text": {
+    // OSV's record for each CVE or GHSA id in an open alert, trimmed; { "error": "not in OSV" } if it has none
+    "CVE-…": {
+      "source": "CVE-…", // the record used: the id itself, else DEBIAN-<id>
+      "summary": "…",
+      "details": "…", // at most 2,000 characters
+      "aliases": ["GHSA-…"],
+      "severity": ["CVSS:3.1/…"],
+      "published": "…",
+      "modified": "…",
+      "affected": [{ "ecosystem": "PyPI", "package": "…", "fixed": ["2.0"] }], // at most 12, then Debian's for a CVE
+      "references": ["…"], // at most 8
+    },
+  },
+}
+```
