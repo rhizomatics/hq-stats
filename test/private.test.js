@@ -174,7 +174,7 @@ test("collectPrivate: alerts per unarchived repo, private repos, watched advisor
   assert.equal(snapshot.advisory_text["CVE-2026-1111"].details.length, 2001);
 
   // GitHub calls carry the token; KEV and OSV don't.
-  for (const c of calls) assert.equal(c.auth !== undefined, c.url.startsWith(GH), c.url);
+  for (const c of calls) assert.equal(c.auth !== undefined, new URL(c.url).host === "api.github.com", c.url);
   // Written with sorted keys, as the Python collector did.
   const text = await readFile(dest, "utf8");
   assert.ok(
