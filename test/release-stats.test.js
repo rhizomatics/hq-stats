@@ -546,6 +546,7 @@ test("build: with a single snapshot, the 7- and 30-day downloads aren't counted 
   const quiet = () => {};
   const [c] = (await aggregate(loadConfig({ config: dir }), { live: false, log: quiet, warn: quiet })).components;
   assert.deepEqual([c.kpis.downloads7, c.kpis.downloads30, c.kpis.downloadsCounted], [0, 0, false]);
+  assert.deepEqual(c.kpis.downloadsPending, ["releases"]);
   assert.deepEqual(c.kpis.totals, { releases: 464 });
 });
 
@@ -567,6 +568,8 @@ test("build: a registry's zero downloads from the snapshot count as known", asyn
   const quiet = () => {};
   const [c] = (await aggregate(loadConfig({ config: dir }), { live: false, log: quiet, warn: quiet })).components;
   assert.deepEqual([c.kpis.downloads7, c.kpis.downloads30, c.kpis.downloadsCounted], [0, 0, true]);
+  // npm counts, the release's single snapshot doesn't yet: the totals leave it out, and say so.
+  assert.deepEqual(c.kpis.downloadsPending, ["releases"]);
 });
 
 test("build: a live registry answer of all zeros counts as known", async () => {
@@ -587,4 +590,62 @@ test("build: a live registry answer of all zeros counts as known", async () => {
   const quiet = () => {};
   const [c] = (await aggregate(loadConfig({ config: dir }), { live: true, log: quiet, warn: quiet })).components;
   assert.deepEqual([c.kpis.downloads7, c.kpis.downloads30, c.kpis.downloadsCounted], [0, 0, true]);
+  // npm counts, the release's single snapshot doesn't yet: the totals leave it out, and say so.
+  assert.deepEqual(c.kpis.downloadsPending, ["releases"]);
+});
+
+test("build: a channel added next to one with history is pending until it has figures", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "hq-stats-"));
+  await writeFile(path.join(dir, "hq.toml"), '[org]\ngithub = "me"\n');
+  await writeFile(path.join(dir, "products.toml"), '[data]\nartefacts.npm = "pkg"\nartefacts.release_stats = "a"\n');
+  await mkdir(path.join(dir, "data", "stats"), { recursive: true });
+  const snap = (total, npm) => ({
+    repos: {
+      data: {
+        github: { stars: 1, views: [], clones: [], release_assets: {} },
+        release_stats: { a: { total } },
+        ...(npm && { npm }),
+      },
+    },
+  });
+  await writeFile(path.join(dir, "data", "stats", "2026-01-01.json"), JSON.stringify(snap(400)));
+  // The npm package is new: no registry figures in the snapshot, and no live read.
+  await writeFile(path.join(dir, "data", "stats", "2026-01-02.json"), JSON.stringify(snap(410)));
+  const quiet = () => {};
+  const [c] = (await aggregate(loadConfig({ config: dir }), { live: false, log: quiet, warn: quiet })).components;
+  assert.deepEqual([c.kpis.downloads7, c.kpis.downloadsCounted, c.kpis.downloadsPending], [10, true, ["npm"]]);
+
+  await writeFile(
+    path.join(dir, "data", "stats", "2026-01-03.json"),
+    JSON.stringify(snap(420, { last_day: 1, last_week: 3, last_month: 3 })),
+  );
+  const [d] = (await aggregate(loadConfig({ config: dir }), { live: false, log: quiet, warn: quiet })).components;
+  assert.deepEqual([d.kpis.downloads7, d.kpis.downloadsPending], [23, []]);
+});
+
+test("build: a community project's registry zeros from the snapshot count as known, like a component's", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "hq-stats-"));
+  await writeFile(path.join(dir, "hq.toml"), '[org]\ngithub = "me"\n');
+  await writeFile(path.join(dir, "products.toml"), "[data]\n");
+  await writeFile(
+    path.join(dir, "community.toml"),
+    '[plugin]\nrepo = "someone/plugin"\nextends = "data"\nartefacts.npm = "plugin"\n\n' +
+      '[other]\nrepo = "someone/other"\nextends = "data"\nartefacts.npm = "other"\n',
+  );
+  await mkdir(path.join(dir, "data", "stats"), { recursive: true });
+  const github = { stars: 1, views: [], clones: [], release_assets: {} };
+  const snapshot = {
+    repos: { data: { github } },
+    community: {
+      plugin: { github, npm: { last_day: 0, last_week: 0, last_month: 0 } },
+      other: { github }, // no registry figures yet
+    },
+  };
+  await writeFile(path.join(dir, "data", "stats", "2026-01-01.json"), JSON.stringify(snapshot));
+  const quiet = () => {};
+  const { community } = await aggregate(loadConfig({ config: dir }), { live: false, log: quiet, warn: quiet });
+  const kpis = Object.fromEntries(
+    community.map((p) => [p.id, [p.kpis.downloads7, p.kpis.downloads30, p.kpis.downloadsPending]]),
+  );
+  assert.deepEqual(kpis, { plugin: [0, 0, []], other: [null, null, ["npm"]] });
 });
