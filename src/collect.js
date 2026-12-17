@@ -193,7 +193,28 @@ async function trafficSources(base, headers) {
   };
 }
 
-async function github(org, repo, token, { sources = false } = {}) {
+// From 0.6.0: how far back a repo's `releases` list goes.
+export const RELEASE_LIST_DAYS = 31;
+
+// The releases published from the day RELEASE_LIST_DAYS days before `today`, newest first, from the list already read for
+// release_assets (so no extra call). Starting at that day's midnight covers "the last 31 days" read at any time on
+// `today`. Drafts are left out. Pre-releases stay, flagged as GitHub flags them: whether a
+// tag such as -beta4 also makes one is the reader's call.
+export function recentReleases(releases, today) {
+  const since = addDays(today, -RELEASE_LIST_DAYS);
+  return releases
+    .filter((r) => !r.draft && typeof r.published_at === "string" && r.published_at.slice(0, 10) >= since)
+    .map((r) => ({
+      tag: r.tag_name,
+      name: r.name || r.tag_name,
+      date: r.published_at,
+      url: r.html_url,
+      prerelease: Boolean(r.prerelease),
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+async function github(org, repo, token, { sources = false, today = new Date().toISOString().slice(0, 10) } = {}) {
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
   const base = `https://api.github.com/repos/${org}/${repo}`;
   const info = await get(base, { headers });
@@ -219,6 +240,8 @@ async function github(org, repo, token, { sources = false } = {}) {
     release_assets: Object.fromEntries(
       releases.map((r) => [r.tag_name, Object.fromEntries(r.assets.map((a) => [a.name, a.download_count]))]),
     ),
+    // From 0.6.0.
+    releases: recentReleases(releases, today),
   };
 }
 
@@ -515,7 +538,7 @@ export async function collect(cfg, { today = new Date().toISOString().slice(0, 1
     let home = null;
     let homeName = null;
     for (const name of product.repos) {
-      const gh = await safe(() => github(org.github, name, token, { sources: cfg.trafficSources }));
+      const gh = await safe(() => github(org.github, name, token, { sources: cfg.trafficSources, today }));
       if (gh === null) continue;
       out.repos[name] = { github: gh };
       // From 0.5.1. Per repo, not per product: each repo has its own settings, workflows and advisories.

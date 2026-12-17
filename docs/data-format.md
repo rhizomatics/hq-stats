@@ -60,6 +60,17 @@ aggregate turns them into series.
           "paths": [{ "path": "/<org>/<repo>", "title": "…", "count": 70, "uniques": 12 }],
         },
         "release_assets": { "<tag>": { "<asset name>": 123 } }, // lifetime download counts, latest 100 releases
+        "releases": [
+          // from 0.6.0: published since midnight (UTC) 31 days before the snapshot, newest first; no drafts.
+          // Pre-releases as GitHub flags them
+          {
+            "tag": "v1.2.0",
+            "name": "v1.2.0", // the tag when the release has no name
+            "date": "2026-11-04T18:20:00Z", // published
+            "url": "https://github.com/…/releases/tag/v1.2.0",
+            "prerelease": false,
+          },
+        ],
       },
       "npm": { "last_week": 120, "last_month": 480 },
       "pypi": { "last_day": 10, "last_week": 70, "last_month": 300 },
@@ -225,6 +236,7 @@ Written by `hq-stats build`. What the pages show, and the interface for your own
 | `releaseFiles`                                  | from 0.6.0, per `release_stats` tag: `[{ release, since, latest, files: [{ file, downloads, last1, last7, last30, last365 }] }]`, all time and the days to `latest`; see below                                          |
 | `health`                                        | from 0.4.0: its platform's rating from the latest snapshot that has one, as in the snapshot (`homeassistant`, `signalk`), or null                                                                                       |
 | `issueTypes`                                    | from 0.5.1: open issues by GitHub issue type, summed across its repos, from the latest snapshot that collected them; null with issues disabled                                                                          |
+| `releases`                                      | from 0.6.0: the last 31 days' releases across its repos, newest first, from the latest snapshot: `[{ repo, tag, name, date, url, prerelease }]`; null when that snapshot has no list for any of them                    |
 | `issueOldest`                                   | from 0.5.2: when the oldest open issue of each type was opened, across its repos; null with issues disabled                                                                                                             |
 | `trafficSources`                                | from 0.5.2, only with `[stats] traffic_sources = true`: `{ referrers, paths }`, GitHub's 14-day top 10s, else null                                                                                                      |
 
