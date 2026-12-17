@@ -26,7 +26,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { channels, isTable } from "./config.js";
+import { actionKinds, collectActions } from "./actions.js";
+import { CURRENT_DOMAINS, channels, isTable } from "./config.js";
 import { healthSources, productHealth } from "./health.js";
 import { get, HttpError, sleep } from "./http.js";
 
@@ -400,6 +401,40 @@ export async function releaseStats(fullName, tag, token, today = new Date().toIS
     live,
     ...(daily && { daily }),
   };
+}
+
+// From 0.7.0 (RFC 0001): refresh the current/ domains, `domains` or else `[stats] current`, without touching the daily
+// snapshot. Each covers the public, unarchived repos of the products that aren't archived, as owner/name.
+export async function collectCurrent(cfg, { domains = cfg.currentDomains, now = Date.now(), log = console.log } = {}) {
+  for (const d of domains)
+    if (!CURRENT_DOMAINS.includes(d)) throw new Error(`unknown domain ${d} (known: ${CURRENT_DOMAINS.join(", ")})`);
+  if (!domains.length) {
+    log("collect --current: no domains to refresh (`[stats] current` lists none)");
+    return { errors: [] };
+  }
+  const token = githubToken();
+  const org = cfg.org.github;
+  const listed = new Map((await orgRepos(org, token)).map((r) => [r.name, r]));
+  const repos = cfg.products
+    .filter((p) => p.lifecycle !== "archived")
+    .flatMap((p) => p.repos)
+    .filter((name) => listed.has(name) && !listed.get(name).archived)
+    .map((name) => `${org}/${name}`);
+  const errors = [];
+  for (const d of domains) {
+    if (d === "actions") {
+      const r = await collectActions({
+        dir: cfg.dataDir,
+        repos,
+        token,
+        kinds: cfg.actionKinds ?? actionKinds(),
+        now,
+        log,
+      });
+      errors.push(...r.errors.map((n) => `actions.${n}`));
+    }
+  }
+  return { errors };
 }
 
 // Community entries that are projects (not blogs) with a GitHub repo.

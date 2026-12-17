@@ -2,6 +2,22 @@
 title: What's New
 ---
 
+# 0.7.0
+
+## ✨ Enhancements
+
+- GitHub Actions state per public repo ([RFC 0001](docs/developer/rfcs/0001-intraday-collection.md)), opt-in with
+  `[stats] current = ["actions"]`: each workflow red, flapping, recovered or green, sorted by what it's for with
+  `[stats.actions]` (any workflow not listed is a build), and Dependabot's update jobs judged per ecosystem.
+  - `hq-stats collect --current` refreshes it as often as you like, in `<data_dir>/current/actions.json`, leaving the
+    daily snapshot alone; `collect` refreshes it too.
+  - Incremental: only runs since the last collect, the workflow list only when it changed (a 304 doesn't count against
+    GitHub's rate limit), and a failed run read again in case it was re-run. For 24 repos, about 37 counted calls a run
+    instead of about 200.
+  - A repo that can't be read keeps its last state, with a note, and the command exits 1; if none can, the file is left
+    as it was.
+  - `actions` in `stats.json`.
+
 # 0.6.0
 
 ## ✨ Enhancements

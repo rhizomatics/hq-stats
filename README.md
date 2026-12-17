@@ -53,6 +53,12 @@ name = "My Org" # display name
 data_dir = "data/stats" # snapshots (default)
 out = "data/stats.json" # the aggregate `build` writes (default: next to data_dir)
 traffic_sources = false # true also publishes GitHub's top referrers and popular paths (see below)
+current = [] # ["actions"] also keeps GitHub Actions state per repo, refreshed as often as you like (see below)
+
+[stats.actions] # optional: what workflows are for, by file name; any other is a build
+quality = ["codeql.yml", "scorecard.yml"] # security and dependency checks
+admin = ["labels.yml"] # upkeep, such as label sync
+beta = ["beta.yml"] # tests against a platform's next release, expected to break sometimes
 
 [lines.libraries] # optional: product lines, the headings products are listed under, in display order
 name = "Libraries"
@@ -165,6 +171,19 @@ by hand, never on pull requests. Run it once by hand to check: it commits `data/
 GitHub only keeps 14 days of traffic, so history starts with your first snapshot; download counters that only
 give a lifetime total (HACS, GHCR) show daily figures from the second.
 
+### Actions state, more often
+
+With `[stats] current = ["actions"]`, `collect` also writes `data/stats/current/actions.json`: each public repo's
+GitHub Actions workflows, judged red, flapping, recovered or green, and `build` adds it to `stats.json` as `actions`.
+To refresh it more often than daily, run `hq-stats collect --current` on its own schedule, for example every few
+hours: it leaves the daily snapshot alone. It keeps the last week's runs in the file and asks GitHub only for what's
+new since, so a run costs about one or two API calls per repo; keep the file between runs (commit it, or keep it in
+the Actions cache). Without the file it starts again from nothing, which costs around eight calls per repo. A repo
+that can't be read keeps its last state, and the command exits 1.
+
+`[stats.actions]` sorts workflows by what they're for, so a failing security scan never shows as a broken build:
+each kind gets a state of its own. Without it, every workflow is a build.
+
 ### Pages
 
 In an Astro site with [Starlight](https://starlight.astro.build/):
@@ -207,7 +226,9 @@ versioned with the package; a breaking change to either is a major version.
 ## Commands
 
 ```text
-hq-stats collect   snapshot every public repo of every product (run daily)
+hq-stats collect   snapshot every public repo of every product (run daily), then refresh [stats] current
+hq-stats collect --current [domain...]
+                   refresh only the current domains (default: [stats] current), as often as you like
 hq-stats build     write stats.json from the snapshots
 hq-stats migrate   write hq.toml, products.toml and community.toml from a repos.toml
 

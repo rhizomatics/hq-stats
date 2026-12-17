@@ -205,6 +205,7 @@ Written by `hq-stats build`. What the pages show, and the interface for your own
   "websites": [/* every product with a `website` artefact, org lines included */],
   "community": [/* from 0.2.0: community projects, never counted in the components or any total */],
   "security": {/* from 0.5.1: every public repo's security posture, below */},
+  "actions": {/* from 0.7.0: GitHub Actions state per public repo, below; null without current/actions.json */},
 }
 ```
 
@@ -280,3 +281,62 @@ From 0.5.1. Every repo in the latest snapshot (so public) that isn't archived, o
 | ----------- | ------------------------------------------------------------------------------------------------------------------- |
 | `orgPolicy` | URL of the org's own security policy (its `.github` repo's), which GitHub shows on repos without one; or null       |
 | `repos`     | each repo's `security` from the latest snapshot that has one, as in the snapshot. Never alerts: those aren't public |
+
+### Actions
+
+From 0.7.0, with `[stats] current = ["actions"]`: `current/actions.json` (below) as it was last written, without what
+is kept only for the next collect.
+
+| Field         | Meaning                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `collectedAt` | when the file was written                                                                                  |
+| `notes`       | repos whose runs couldn't be read, one sentence each; such a repo keeps its last state                     |
+| `repos`       | keyed by repo: `{ collectedAt, state, quality, admin, beta, workflows, dependabot }`, as in the file below |
+
+## Current state: `<data_dir>/current/<domain>.json`
+
+From 0.7.0 ([RFC 0001](developer/rfcs/0001-intraday-collection.md)). What `collect --current` refreshes, as often as
+it's run, one file per domain, each replaced whole. The daily snapshot is never touched. Only the domains listed in
+`[stats] current` are collected.
+
+### `actions.json`
+
+Every public, unarchived repo of the products that aren't archived, keyed by repo.
+
+```jsonc
+{
+  "collected_at": "2026-12-17T01:16:04Z",
+  "notes": ["gone: workflow runs unavailable (HTTP 404)."],
+  "repos": {
+    "<repo>": {
+      "collected_at": "2026-12-17T01:16:04Z", // older than the file's when it couldn't be read this time
+      "state": "green", // its builds' worst: red, flapping, recovered, green; none without builds
+      "quality": "red", // the same for each kind in [stats.actions]; red also when a Dependabot job fails
+      "admin": "green",
+      "beta": "none",
+      "workflows": [
+        {
+          "name": "CI",
+          "kind": "build", // from [stats.actions]: quality, admin, beta, else build
+          "state": "recovered",
+          "conclusion": "success", // of its latest counted run
+          "lastRun": "2026-12-16T23:40:52Z",
+          "url": "https://github.com/…/actions/runs/123", // the latest run when red; else the week's last failure, else the latest
+          "failures24h": 1,
+          "streaks7d": 1, // separate failure streaks in the last 7 days
+        },
+      ],
+      "dependabot": [{ "job": "npm_and_yarn in /.", "since": "2026-12-16T05:00:00Z", "url": "…" }], // failing jobs
+      "cache": {
+        /* kept for the next collect: the workflow list and its ETag, and the last week's runs; not public API */
+      },
+    },
+  },
+}
+```
+
+Red: its latest counted run failed (`failure`, `timed_out`, `startup_failure`). Flapping: passing, but 3 or more
+separate failure streaks in 7 days and a failure in the last 24 hours. Recovered: passing, and a failure in the last
+24 hours, or 3 or more streaks in the week but none in the last day. Green: anything else. Runs from pull requests and
+Dependabot branches don't count, nor do cancelled, skipped or neutral ones; nor do disabled workflows or Copilot's
+reviews.

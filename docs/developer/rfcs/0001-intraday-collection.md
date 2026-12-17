@@ -1,8 +1,8 @@
 # RFC 0001: Intraday collection, starting with GitHub Actions state
 
-| Raised     | Status           | Closed | Implementation |
-| ---------- | ---------------- | ------ | -------------- |
-| 2026-12-17 | Ready for Review |        |                |
+| Raised     | Status                | Closed | Implementation                        |
+| ---------- | --------------------- | ------ | ------------------------------------- |
+| 2026-12-17 | Partially Implemented |        | hq-stats 0.7.0; HQ's switch to follow |
 
 ## Summary
 
@@ -53,8 +53,8 @@ Nothing moves out of the daily snapshot. Its format doesn't change.
 ### `collect --current`
 
 ```
-hq-stats collect                     # daily snapshot, as now; also refreshes every current/ domain
-hq-stats collect --current           # only the current/ domains: current/actions.json
+hq-stats collect                     # daily snapshot, as now; then the domains in [stats] current
+hq-stats collect --current           # only the domains in [stats] current: current/actions.json
 hq-stats collect --current actions   # named domains only
 ```
 
@@ -83,8 +83,17 @@ The next run then needs:
 - A rarely-run workflow's state carries over from the file. If it ran since the last collect, that run is in the
   repo's list above. A workflow is fetched on its own only when it's new.
 
-Estimated cost of an intraday run: about 24 calls, plus up to 24 conditional ones that mostly don't count. That's
-roughly 150 a day instead of ~1,190. The first run, or a run with no file, costs what the script costs now (~200).
+A failed run that decides a state (a workflow's latest, or a Dependabot job's in its round) is also read again by
+id. A re-run keeps its run's id and creation date, so the runs list above would miss a build fixed by re-running it.
+
+Measured on 2026-12-17, against the 24 repos: the first run made 198 calls, as the script does. The next made 61, and
+24 of those were 304s, so about 37 counted: 24 run lists, 12 re-reads of failed runs, and the org's repo list. That's
+roughly 220 a day instead of ~1,190. Both runs gave the same state as the script, workflow by workflow. Five links
+differ: for a passing workflow, the script linked its last failure however old, where hq-stats links the week's last
+failure, else the latest run.
+
+Domains are opt-in: `[stats] current` lists the ones to collect, so a user who doesn't want Actions state makes no
+extra calls.
 
 ### Workflow kinds
 
