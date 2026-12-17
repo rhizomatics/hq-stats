@@ -313,8 +313,11 @@ function releaseDaily(daily, added, updated, today) {
     for (const [name, n] of Object.entries(files))
       if (Number.isFinite(n) && n > 0 && !isStatsFile(name)) add(day, name, n);
   }
+  // The live downloads are spread from the day the file was written to today. A file written before the window
+  // starts spreads them over the whole window rather than putting them all on today; with no date, today.
   const written = typeof updated === "string" ? updated.slice(0, 10) : "";
-  const start = /^\d{4}-\d{2}-\d{2}$/.test(written) && written > from && written <= today ? written : today;
+  const dated = /^\d{4}-\d{2}-\d{2}$/.test(written) && written <= today;
+  const start = !dated ? today : written > from ? written : addDays(from, 1);
   const span = Math.round((Date.parse(today) - Date.parse(start)) / 86_400_000) + 1;
   for (const [name, n] of Object.entries(added)) {
     for (let d = 0; d < span; d += 1) add(addDays(start, d), name, n / span);

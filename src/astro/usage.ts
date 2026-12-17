@@ -318,7 +318,8 @@ export function releaseFileViews(r: ReleaseFiles): { views: Record<string, Chart
     "Downloads of each file in this rolling release, from its download-stats.json." +
     (!windowed
       ? ` Only one reading so far (${r.latest}), so only the all-time totals; the other periods follow from the next one.`
-      : history < 365 && r.files.some((f) => (f.last365 ?? 0) < f.downloads)
+      : // More than 1 short: the periods are rounded once, so a gap of 1 can be rounding, not missing history.
+        history < 365 && r.files.some((f) => f.downloads - (f.last365 ?? 0) > 1)
         ? ` Counted from ${r.since}, so a period longer than that shows only the downloads since then.`
         : "");
   return { views, caption };
