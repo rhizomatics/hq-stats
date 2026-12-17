@@ -9,6 +9,16 @@ import { CHANNELS, LINES, ORG, combinedDownloads, data, downloadsSpecs, fmt, lin
 const components = data.components;
 const sum = (f: (c: (typeof components)[number]) => number | null) => components.reduce((s, c) => s + (f(c) ?? 0), 0);
 const counted = components.some((c) => c.kpis.downloadsCounted !== false);
+// A component's 7- and 30-day figures: "–" until it has any daily figure (before 0.5.3, without the field: until it
+// has a download channel); `partial` while a channel of it has none yet, so they undercount.
+const shown = (c: (typeof components)[number]) => c.kpis.downloadsCounted ?? c.channels.length > 0;
+const partial = (c: (typeof components)[number]) => (c.kpis.downloadsPending?.length ?? 0) > 0;
+const pendingLabels = (c: (typeof components)[number]) =>
+  CHANNELS.filter((ch) => c.kpis.downloadsPending?.includes(ch.id)).map((ch) => ch.label).join(', ');
+const incomplete = components.filter(partial).length;
+const recentNote = incomplete
+  ? `all channels; ${incomplete} ${incomplete === 1 ? 'component' : 'components'} not fully counted yet`
+  : 'all channels';
 const downloads = downloadsSpecs(combinedDownloads());
 // Product lines in the config's order, then any component without one. A line gets an HA installs column when any
 // of its components reports to Home Assistant's analytics.
@@ -29,8 +39,8 @@ const firstDate = (id: string) =>
   </p>
 
   <div class="kpis">
-    <Kpi label="Downloads, last 7 days" value={counted ? fmt(sum((c) => c.kpis.downloads7)) : '–'} note="all channels" />
-    <Kpi label="Downloads, last 30 days" value={counted ? fmt(sum((c) => c.kpis.downloads30)) : '–'} note="all channels" />
+    <Kpi label="Downloads, last 7 days" value={counted ? fmt(sum((c) => c.kpis.downloads7)) : '–'} note={recentNote} />
+    <Kpi label="Downloads, last 30 days" value={counted ? fmt(sum((c) => c.kpis.downloads30)) : '–'} note={recentNote} />
     <Kpi label="GitHub stars" value={fmt(sum((c) => c.kpis.stars))} />
     <Kpi label="Home Assistant installs" value={fmt(sum((c) => c.kpis.haInstalls))} note="opted-in only" />
   </div>
@@ -61,8 +71,8 @@ const firstDate = (id: string) =>
           {list.map((c) => (
             <tr>
               <th scope="row"><a href={usageHref(`${c.id}/`)}>{c.id}</a></th>
-              <td class="num">{c.channels.length ? fmt(c.kpis.downloads7) : '–'}</td>
-              <td class="num">{c.channels.length ? fmt(c.kpis.downloads30) : '–'}</td>
+              <td class="num">{shown(c) ? fmt(c.kpis.downloads7) : '–'}{shown(c) && partial(c) && <sup title={`Leaves out ${pendingLabels(c)}: not enough history yet`}>*</sup>}</td>
+              <td class="num">{shown(c) ? fmt(c.kpis.downloads30) : '–'}{shown(c) && partial(c) && <sup title={`Leaves out ${pendingLabels(c)}: not enough history yet`}>*</sup>}</td>
               <td class="num">{fmt(c.kpis.stars)}</td>
               {hasHa(list) && <td class="num">{fmt(c.kpis.haInstalls)}</td>}
               <td class="num">{fmt(c.kpis.clones14)}</td>
@@ -76,6 +86,7 @@ const firstDate = (id: string) =>
   <h2>Sources</h2>
   <ul class="usage-notes">
     {CHANNELS.map((c) => <li><strong>{c.label}</strong>: {c.note}.</li>)}
+    {incomplete > 0 && <li><strong>*</strong> Leaves out a channel that has no figures yet, such as a new release or package; the component's page says which. "–" means none of its channels has figures yet.</li>}
     <li><strong>Home Assistant installs</strong>: Home Assistant's public analytics for custom integrations; only installations that opted in, so a partial view.</li>
     <li><strong>Clones</strong>: GitHub traffic API, which includes CI and bots. GitHub keeps 14 days, so it is snapshotted daily.</li>
     <li><strong>GitHub repo views</strong>: views of each repo's pages on github.com, on each component's page; from the same traffic API.</li>

@@ -30,7 +30,8 @@ export interface Component {
   kpis: {
     downloads7: number;
     downloads30: number;
-    downloadsCounted?: boolean; // from 0.5.1: false until there's a daily figure, when the two above are 0
+    downloadsCounted?: boolean; // from 0.5.3: false until there's a daily figure, when the two above are 0
+    downloadsPending?: ChannelId[]; // from 0.6.0: channels left out of the two above, with no figures yet
     totals: Partial<Record<ChannelId, number | null>>;
     stars: number | null;
     starsChange7: number | null;
@@ -112,6 +113,7 @@ export interface CommunityProject {
   kpis: {
     downloads7: number | null; // null until there are daily figures
     downloads30: number | null;
+    downloadsPending?: ChannelId[]; // from 0.6.0: channels left out of the two above, with no figures yet
     totals: Partial<Record<ChannelId, number | null>>;
     stars: number | null;
     starsChange7: number | null;

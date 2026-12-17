@@ -512,7 +512,7 @@ async function buildCommunity({ cfg, snapshots, live, haLive, notes, today }) {
       notes.push(`Community project ${id} unavailable in the latest snapshot.`);
       continue;
     }
-    const { downloads, totals, fallback } = await channelDownloads({
+    const { downloads, totals, fallback, pending } = await channelDownloads({
       name: id,
       ch,
       releaseKeys: releaseStatsKeys(ch, e.repo.split("/")[0], e.repo),
@@ -546,6 +546,7 @@ async function buildCommunity({ cfg, snapshots, live, haLive, notes, today }) {
         // Null until there's a daily figure: a project's first snapshot is only a baseline for lifetime counters.
         downloads7: counted ? sumRecent(all, 7, today) + fallback.d7 : null,
         downloads30: counted ? sumRecent(all, 30, today) + fallback.d30 : null,
+        downloadsPending: pending,
         totals,
         stars: gh.stars ?? null,
         starsChange7: gh.stars != null && starWeekAgo != null ? gh.stars - starWeekAgo : null,
@@ -567,15 +568,23 @@ async function channelDownloads({ name, ch, releaseKeys = [], snapshots, legacy,
   // `known`: a registry gave figures, live or from the snapshot, even if all zeros (npm drops the zeros before a
   // package's first download), so the 7- and 30-day totals count.
   const fallback = { d7: 0, d30: 0, known: false };
+  // Channels with no figures yet (a lifetime counter with a single snapshot, a registry with no answer): left out of
+  // the 7- and 30-day totals, which then undercount.
+  const pending = [];
   const fallBackTo = (key) => {
     const recent = latest.repos[name]?.[key];
     if (Number.isFinite(recent?.last_week) || Number.isFinite(recent?.last_month)) fallback.known = true;
+    else pending.push(key);
     if (Number.isFinite(recent?.last_week)) fallback.d7 += recent.last_week;
     if (Number.isFinite(recent?.last_month)) fallback.d30 += recent.last_month;
   };
+  const counter = (key, daily) => {
+    downloads[key] = daily;
+    if (!Object.keys(daily).length) pending.push(key);
+  };
   if (ch.hacs.length) {
     const points = hacsPoints(snapshots, legacy, name, ch.hacs);
-    downloads.hacs = cumulativeToDaily(points);
+    counter("hacs", cumulativeToDaily(points));
     totals.hacs = points.at(-1)?.[1] ?? null;
   }
   if (ch.npm.length && live) {
@@ -599,16 +608,16 @@ async function channelDownloads({ name, ch, releaseKeys = [], snapshots, legacy,
   } else if (ch.pypi.length) fallBackTo("pypi");
   if (ch.ghcr.length) {
     const points = ghcrPoints(snapshots, name);
-    downloads.ghcr = cumulativeToDaily(points);
+    counter("ghcr", cumulativeToDaily(points));
     totals.ghcr = points.at(-1)?.[1] ?? null;
   }
   if (releaseKeys.length) {
     const byTag = releaseStatsPoints(snapshots, name, releaseKeys).filter((points) => points.length);
-    downloads.releases = sumChannels(byTag.map(cumulativeToDaily));
+    counter("releases", sumChannels(byTag.map(cumulativeToDaily)));
     totals.releases = byTag.length ? byTag.reduce((n, points) => n + points.at(-1)[1], 0) : null;
   }
 
-  return { downloads, totals, fallback };
+  return { downloads, totals, fallback, pending };
 }
 
 export async function aggregate(cfg, { log = console.log, warn = console.warn, live = true } = {}) {
@@ -660,7 +669,7 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
     if (orgLine) continue;
 
     const releaseKeys = releaseStatsKeys(ch, org.github, `${org.github}/${p.repos[0]}`);
-    const { downloads, totals, fallback } = await channelDownloads({
+    const { downloads, totals, fallback, pending } = await channelDownloads({
       name,
       ch,
       releaseKeys,
@@ -743,9 +752,11 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
       kpis: {
         downloads7: sumRecent(allDaily, 7, today) + fallback.d7,
         downloads30: sumRecent(allDaily, 30, today) + fallback.d30,
-        // From 0.5.1: false until there's a daily figure (a lifetime counter needs two snapshots), when the 0s above
+        // From 0.5.3: false until there's a daily figure (a lifetime counter needs two snapshots), when the 0s above
         // mean "not known yet" rather than no downloads.
         downloadsCounted: counted,
+        // From 0.6.0: the channels left out of the two above because they have no figures yet.
+        downloadsPending: pending,
         totals,
         stars: starNow,
         starsChange7: starNow != null && starWeekAgo != null ? starNow - starWeekAgo : null,
