@@ -128,13 +128,12 @@ after each intraday collect shows the new state.
   start, but splitting the daily snapshot changes every reader of it, so it's a separate RFC.
 - **Private repos and the public/private flag.** Actions state is collected for public repos only, as now.
 
-## Questions for review
+## Decisions
 
-1. **Where HQ keeps `current/`.** The Actions cache (recommended: the same as today, no commit churn), or committed to
-   `data/stats/current/`. Committing it would let agents read the Actions state, but would add a commit every 4 hours
-   whenever a run finished.
-2. **Kinds in `hq.toml`** (recommended), or hq-stats shipping HQ's lists as defaults. Defaults would suit other users
-   of the shared admin workflows, but they're HQ's names.
-3. **A failed intraday run keeps the last good file** (recommended), or writes the error, as the daily snapshot does.
-   Keeping it means the page can show state that's hours old. The page already shows `collectedAt`, so a reader can
-   tell.
+Agreed by the maintainer on 2026-12-17, as recommended:
+
+1. **HQ keeps `current/` in the Actions cache**, as it keeps `actions.json` now. Nothing is committed every 4 hours.
+2. **Workflow kinds are configured** in `[stats.actions]`, which for HQ is in `hq.toml`. hq-stats ships no lists of its
+   own. Without the table every workflow is a build, so hq-stats works fully on its own, with no part of HQ.
+3. **A failed intraday run keeps the last good data.** A repo whose runs can't be read keeps its last state, with a
+   note saying so, and the run exits non-zero. If nothing could be read, the file isn't written at all.
