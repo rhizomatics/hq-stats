@@ -1,8 +1,8 @@
 # RFC 0001: Intraday collection, starting with GitHub Actions state
 
-| Raised     | Status           | Closed | Implementation |
-| ---------- | ---------------- | ------ | -------------- |
-| 2026-12-17 | Ready for Review |        |                |
+| Raised     | Status                | Closed | Implementation                        |
+| ---------- | --------------------- | ------ | ------------------------------------- |
+| 2026-12-17 | Partially Implemented |        | hq-stats 0.7.0; HQ's switch to follow |
 
 ## Summary
 
@@ -53,8 +53,8 @@ Nothing moves out of the daily snapshot. Its format doesn't change.
 ### `collect --current`
 
 ```
-hq-stats collect                     # daily snapshot, as now; also refreshes every current/ domain
-hq-stats collect --current           # only the current/ domains: current/actions.json
+hq-stats collect                     # daily snapshot, as now; then the domains in [stats] current
+hq-stats collect --current           # only the domains in [stats] current: current/actions.json
 hq-stats collect --current actions   # named domains only
 ```
 
@@ -83,8 +83,17 @@ The next run then needs:
 - A rarely-run workflow's state carries over from the file. If it ran since the last collect, that run is in the
   repo's list above. A workflow is fetched on its own only when it's new.
 
-Estimated cost of an intraday run: about 24 calls, plus up to 24 conditional ones that mostly don't count. That's
-roughly 150 a day instead of ~1,190. The first run, or a run with no file, costs what the script costs now (~200).
+A failed run that decides a state (a workflow's latest, or a Dependabot job's in its round) is also read again by
+id. A re-run keeps its run's id and creation date, so the runs list above would miss a build fixed by re-running it.
+
+Measured on 2026-12-17, against the 24 repos: the first run made 198 calls, as the script does. The next made 61, and
+24 of those were 304s, so about 37 counted: 24 run lists, 12 re-reads of failed runs, and the org's repo list. That's
+roughly 220 a day instead of ~1,190. Both runs gave the same state as the script, workflow by workflow. Five links
+differ: for a passing workflow, the script linked its last failure however old, where hq-stats links the week's last
+failure, else the latest run.
+
+Domains are opt-in: `[stats] current` lists the ones to collect, so a user who doesn't want Actions state makes no
+extra calls.
 
 ### Workflow kinds
 
@@ -128,13 +137,12 @@ after each intraday collect shows the new state.
   start, but splitting the daily snapshot changes every reader of it, so it's a separate RFC.
 - **Private repos and the public/private flag.** Actions state is collected for public repos only, as now.
 
-## Questions for review
+## Decisions
 
-1. **Where HQ keeps `current/`.** The Actions cache (recommended: the same as today, no commit churn), or committed to
-   `data/stats/current/`. Committing it would let agents read the Actions state, but would add a commit every 4 hours
-   whenever a run finished.
-2. **Kinds in `hq.toml`** (recommended), or hq-stats shipping HQ's lists as defaults. Defaults would suit other users
-   of the shared admin workflows, but they're HQ's names.
-3. **A failed intraday run keeps the last good file** (recommended), or writes the error, as the daily snapshot does.
-   Keeping it means the page can show state that's hours old. The page already shows `collectedAt`, so a reader can
-   tell.
+Agreed by the maintainer on 2026-12-17, as recommended:
+
+1. **HQ keeps `current/` in the Actions cache**, as it keeps `actions.json` now. Nothing is committed every 4 hours.
+2. **Workflow kinds are configured** in `[stats.actions]`, which for HQ is in `hq.toml`. hq-stats ships no lists of its
+   own. Without the table every workflow is a build, so hq-stats works fully on its own, with no part of HQ.
+3. **A failed intraday run keeps the last good data.** A repo whose runs can't be read keeps its last state, with a
+   note saying so, and the run exits non-zero. If nothing could be read, the file isn't written at all.

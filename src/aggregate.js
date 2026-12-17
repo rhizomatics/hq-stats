@@ -13,6 +13,7 @@
 // The format is documented in docs/data-format.md. Everything in it is public: snapshots only ever hold public
 // repos, and this keeps to aggregates (downloads, stars, GitHub traffic counts, HA installs, page views).
 
+import { actionsForBuild } from "./actions.js";
 import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { get } from "./http.js";
@@ -825,6 +826,8 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
     websites,
     community,
     security: securityOf(raw, org.github),
+    // From 0.7.0: GitHub Actions state per public repo, from `collect --current`; null without it.
+    actions: await actionsForBuild(cfg.dataDir),
     orgRepos: orgReposOf(raw),
   };
   await mkdir(path.dirname(cfg.outPath), { recursive: true });

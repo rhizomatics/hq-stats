@@ -27,6 +27,7 @@
 //
 // Snapshots stay keyed by repo; a product is a grouping of its repos at build time.
 
+import { actionKinds } from "./actions.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { parse as parseToml } from "smol-toml";
@@ -124,7 +125,20 @@ export function loadConfig({ config, data, legacy, out, warn = console.warn } = 
     legacyPath: legacy ?? (stats.legacy_hacs ? path.resolve(dir, stats.legacy_hacs) : null),
     outPath: path.resolve(out ?? (stats.out ? path.resolve(dir, stats.out) : path.join(dataDir, "..", "stats.json"))),
     trafficSources: stats.traffic_sources === true,
+    // From 0.7.0: what `collect --current` refreshes (RFC 0001); off unless listed.
+    currentDomains: currentDomains(stats.current),
+    actionKinds: actionKinds(stats.actions),
   };
+}
+
+// `[stats] current`: the domains `collect --current` refreshes, and `collect` refreshes after the daily snapshot.
+export const CURRENT_DOMAINS = ["actions"];
+function currentDomains(value) {
+  const list = value == null ? [] : Array.isArray(value) ? value : [value];
+  for (const d of list)
+    if (!CURRENT_DOMAINS.includes(d))
+      throw new Error(`[stats] current: unknown domain ${JSON.stringify(d)} (known: ${CURRENT_DOMAINS.join(", ")})`);
+  return list;
 }
 
 function artefact(name, value, inherited, where) {
