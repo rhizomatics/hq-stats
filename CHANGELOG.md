@@ -11,6 +11,10 @@ title: What's New
   last 366 days of the stats file's optional `daily` (downloads per day and file) in the snapshot, so the periods
   are right from the first read; without it they come from the difference between reads, from the second.
   `stats.json` gains `releaseFiles`.
+- Each repo's releases of the last 31 days, from the releases call `collect` already makes: `releases` on a repo's
+  snapshot `github` (tag, name, date, URL and GitHub's pre-release flag; no drafts), and `releases` on each component
+  in `stats.json`, across its repos, with the repo of each. Enough for a list of recent releases without a call of
+  your own.
 
 ## 🐛 Fixes
 

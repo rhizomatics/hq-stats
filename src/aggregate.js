@@ -620,6 +620,14 @@ async function channelDownloads({ name, ch, releaseKeys = [], snapshots, legacy,
   return { downloads, totals, fallback, pending };
 }
 
+// Each repo's `releases` in a raw snapshot (the product view merges repos, so it can't say which a release is from),
+// tagged with its repo.
+function recentReleaseList(snapshot, repos) {
+  const lists = repos.map((r) => [r, snapshot.repos[r]?.github?.releases]).filter(([, l]) => Array.isArray(l));
+  if (!lists.length) return null;
+  return lists.flatMap(([repo, l]) => l.map((rel) => ({ repo, ...rel }))).sort((a, b) => b.date.localeCompare(a.date));
+}
+
 export async function aggregate(cfg, { log = console.log, warn = console.warn, live = true } = {}) {
   const { org } = cfg;
   const [raw, rawLegacy] = await Promise.all([loadSnapshots(cfg.dataDir), loadLegacy(cfg.legacyPath)]);
@@ -778,6 +786,9 @@ export async function aggregate(cfg, { log = console.log, warn = console.warn, l
       haVersions,
       hacsVersions: ch.hacs.length ? hacsVersions(snapshots, name, ch.hacs) : [],
       releaseFiles: releaseFiles(snapshots, name, releaseKeys),
+      // From 0.6.0: the releases of the last 31 days across its public repos, from the latest snapshot, newest first;
+      // null when that snapshot has no list (before 0.6.0, or a failed read) for any of them.
+      releases: recentReleaseList(latestRaw, repos),
       // From 0.4.0: how its platform rates it, from the latest snapshot that has a rating (src/health.js).
       health: latestHealth(snapshots, name),
       // From 0.5.1: open issues by GitHub issue type, or null with issues disabled.
