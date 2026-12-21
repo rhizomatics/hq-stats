@@ -2,6 +2,15 @@
 title: What's New
 ---
 
+# 0.9.0
+
+## ✨ Enhancements
+
+- `github.settings` on each public repo in the daily snapshot: Issues, Discussions, Wiki and Projects on or off,
+  auto-delete of head branches on merge, immutable releases, and the badges its README shows. So an org can check
+  its repos against its own policies from the snapshot, the day a setting drifts. Two more calls per repo; immutable
+  releases need the traffic token's read access to administration settings, and read as null without it.
+
 # 0.8.0
 
 ## ✨ Enhancements
