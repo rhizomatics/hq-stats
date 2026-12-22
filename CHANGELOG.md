@@ -2,6 +2,13 @@
 title: What's New
 ---
 
+# 0.9.0
+
+## ✨ Enhancements
+
+- Community projects can collaborate with a product: `relation = "collaborates"` on an entry in `community.toml`, for
+  two projects that explicitly support each other. `stats.json` carries it, and the Community page marks it.
+
 # 0.8.0
 
 ## ✨ Enhancements

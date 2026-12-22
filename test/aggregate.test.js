@@ -133,7 +133,16 @@ test("build: community projects kept apart from the org's components and totals"
   assert.equal(card.kpis.stars, 14);
   assert.equal(card.license, "MIT");
   assert.equal(card.latestRelease.tag, "v2");
-  assert.equal(card.relation, "extends"); // the default; "recommended" passes through
+  assert.equal(card.relation, "extends"); // the default
+  for (const [relation, expected] of [
+    ["collaborates", "collaborates"],
+    ["recommended", "recommended"],
+    ["unknown", "extends"],
+  ]) {
+    const related = { ...cfg, community: cfg.community.map((e) => ({ ...e, relation })) };
+    const again = await aggregate(related, { live: false, log: quiet, warn: quiet });
+    assert.equal(again.community[0].relation, expected);
+  }
   // Nothing of the community project reaches the org's own figures.
   assert.ok(!stats.components.some((c) => c.id === "widget-card"));
   assert.equal(stats.components[0].kpis.downloads7, 10);

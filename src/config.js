@@ -11,8 +11,8 @@
 //                      artefacts.<name> = "<package>" | { distribution (default: <name>), package, asset, domain,
 //                                                         goatcounter, tags, repo, platform, formerly = { ... } }
 //     community.toml one table per community entry: kind ("project" | "blog"), repo, author, relation ("extends", the
-//                    default, or "recommended": someone else's project recommended to use with the product), extends (a product
-//                    slug), line, artefacts as on a product; blogs: title, url, author, note
+//                    default; "collaborates": it and the product explicitly support each other; or "recommended":
+//                    someone else's project recommended to use with the product), extends (a product slug), line, artefacts as on a product; blogs: title, url, author, note
 //
 //   repos.toml (deprecated, read until at least 1.0)
 //     [org], [stats], [families.<id>] label, [repos.<name>] family, upstream, category, archived, pypi, npm, ghcr,

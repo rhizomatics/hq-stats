@@ -496,7 +496,10 @@ function sumChannels(downloads) {
   return all;
 }
 
-// Community projects: other people's public projects built on the org's products, or recommended with them. Built from their own section of
+// How a community project relates to the org's product; anything else counts as the first, the default.
+const RELATIONS = ["extends", "collaborates", "recommended"];
+
+// Community projects: other people's public projects built on the org's products, collaborating or recommended with them. Built from their own section of
 // the snapshots, so nothing here is ever added to the org's components or totals.
 async function buildCommunity({ cfg, snapshots, live, haLive, notes, today }) {
   const entries = communityProjects(cfg);
@@ -536,7 +539,7 @@ async function buildCommunity({ cfg, snapshots, live, haLive, notes, today }) {
       author: e.author ?? owner,
       authorUrl: `https://github.com/${e.author ?? owner}`,
       extends: e.extends,
-      relation: e.relation === "recommended" ? "recommended" : "extends",
+      relation: RELATIONS.includes(e.relation) ? e.relation : RELATIONS[0],
       line: e.line,
       description: gh.description ?? "",
       license: gh.license ?? null,

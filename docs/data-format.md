@@ -255,23 +255,23 @@ Written by `hq-stats build`. What the pages show, and the interface for your own
 
 ### Community project
 
-From 0.2.0. Projects other people have built on the org's products, or recommended to be used with them (`community.toml`), from public
+From 0.2.0. Projects other people have built on the org's products, that work together with them, or recommended to be used with them (`community.toml`), from public
 sources only. Kept apart from `components`: nothing here is added to any of the org's figures.
 
-| Field                                                 | Meaning                                                                                   |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `id`, `name`, `url`                                   | its key in `community.toml`, the repo's name and its GitHub URL                           |
-| `author`, `authorUrl`                                 | the author's GitHub login (from `author`, else the repo's owner) and profile URL          |
-| `extends`                                             | the org's product it builds on or goes with, or null                                      |
-| `relation`                                            | from 0.3.1: `extends` (built on it) or `recommended` (recommended to use with it)         |
-| `line`                                                | from format 2: that product's line, or its own `line`, or null                            |
-| `description`, `license`, `archived`, `latestRelease` | from GitHub; `latestRelease` is `{ tag, date, url }` for the latest full release, or null |
-| `channels`, `downloads`                               | as for a component                                                                        |
-| `kpis.downloads7`, `kpis.downloads30`                 | all channels; null until there's a daily figure (lifetime counters need two snapshots)    |
-| `kpis.downloadsPending`                               | from 0.6.0: as for a component                                                            |
-| `kpis.totals`, `kpis.stars`, `kpis.starsChange7`      | as for a component                                                                        |
-| `kpis.haInstalls`                                     | Home Assistant installs reporting today, if the project has an `ha_domain`                |
-| `stars`                                               | daily series                                                                              |
+| Field                                                 | Meaning                                                                                                                                 |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `name`, `url`                                   | its key in `community.toml`, the repo's name and its GitHub URL                                                                         |
+| `author`, `authorUrl`                                 | the author's GitHub login (from `author`, else the repo's owner) and profile URL                                                        |
+| `extends`                                             | the org's product it builds on or goes with, or null                                                                                    |
+| `relation`                                            | from 0.3.1: `extends` (built on it) or `recommended` (recommended to use with it); from 0.9.0: `collaborates` (each supports the other) |
+| `line`                                                | from format 2: that product's line, or its own `line`, or null                                                                          |
+| `description`, `license`, `archived`, `latestRelease` | from GitHub; `latestRelease` is `{ tag, date, url }` for the latest full release, or null                                               |
+| `channels`, `downloads`                               | as for a component                                                                                                                      |
+| `kpis.downloads7`, `kpis.downloads30`                 | all channels; null until there's a daily figure (lifetime counters need two snapshots)                                                  |
+| `kpis.downloadsPending`                               | from 0.6.0: as for a component                                                                                                          |
+| `kpis.totals`, `kpis.stars`, `kpis.starsChange7`      | as for a component                                                                                                                      |
+| `kpis.haInstalls`                                     | Home Assistant installs reporting today, if the project has an `ha_domain`                                                              |
+| `stars`                                               | daily series                                                                                                                            |
 
 ### Security
 
