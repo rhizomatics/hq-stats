@@ -6,6 +6,8 @@ title: What's New
 
 ## ✨ Enhancements
 
+- Community projects can collaborate with a product: `relation = "collaborates"` on an entry in `community.toml`, for
+  two projects that explicitly support each other. `stats.json` carries it, and the Community page marks it.
 - `github.settings` on each public repo in the daily snapshot: Issues, Discussions, Wiki and Projects on or off,
   auto-delete of head branches on merge, immutable releases, and the badges its README shows. So an org can check
   its repos against its own policies from the snapshot, the day a setting drifts. Two more calls per repo; immutable
