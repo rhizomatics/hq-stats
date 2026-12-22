@@ -177,6 +177,31 @@ export async function securityPosture(fullName, token) {
   };
 }
 
+// The repo's GitHub settings that an org's policies usually cover, from the repo itself (already fetched as `info`)
+// plus two calls: whether releases are immutable, and the badges its README shows (each badge's alt text, the
+// `[![alt](image)](link)` form). Immutable releases need a token that can read the repo's administration settings;
+// without one it reads as null, not false.
+export async function repoSettings(info, base, headers) {
+  const readme = await getOrNull(`${base}/readme`, { headers });
+  const text = readme?.content ? Buffer.from(readme.content, "base64").toString("utf8") : "";
+  let immutable = null;
+  try {
+    immutable = Boolean((await get(`${base}/immutable-releases`, { headers }))?.enabled);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) immutable = false;
+    else if (!(e instanceof HttpError && e.status === 403)) throw e;
+  }
+  return {
+    issues: Boolean(info.has_issues),
+    discussions: Boolean(info.has_discussions),
+    wiki: Boolean(info.has_wiki),
+    projects: Boolean(info.has_projects),
+    delete_branch_on_merge: info.delete_branch_on_merge ?? null,
+    immutable_releases: immutable,
+    readme_badges: [...text.matchAll(/\[!\[([^\]]*)\]\([^)]*\)\]\([^)]*\)/g)].map((m) => m[1].trim()).filter(Boolean),
+  };
+}
+
 // Open issues counted and dated by type, from one call. Both null with issues off; both the error when the call fails.
 async function issueFigures(url, headers) {
   const issues = url ? await safe(() => get(url, { headers })) : null;
@@ -243,6 +268,8 @@ async function github(org, repo, token, { sources = false, today = new Date().to
     ),
     // From 0.6.0.
     releases: recentReleases(releases, today),
+    // From 0.9.0.
+    settings: await safe(() => repoSettings(info, base, headers)),
   };
 }
 

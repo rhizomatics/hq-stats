@@ -71,6 +71,16 @@ aggregate turns them into series.
             "prerelease": false,
           },
         ],
+        "settings": {
+          // from 0.9.0: the repo's GitHub settings, for checking them against an org's policies
+          "issues": true,
+          "discussions": true,
+          "wiki": false,
+          "projects": false,
+          "delete_branch_on_merge": true, // or null when the token can't see it
+          "immutable_releases": true, // or null when the token can't read the repo's administration settings
+          "readme_badges": ["managed by hq", "PyPI"], // alt text of each [![alt](image)](link) badge in the README
+        },
       },
       "npm": { "last_week": 120, "last_month": 480 },
       "pypi": { "last_day": 10, "last_week": 70, "last_month": 300 },
