@@ -3,9 +3,11 @@
 minimum_release_age = "7d"
 
 [tools]
+"github:jdx/arbitre" = "latest"
 node = "latest"
 npm = "latest"
 prek = "latest"
+shellcheck = "latest"
 uv = { version = "latest", minimum_release_age = "2d" }
 
 [tasks.site-preview]
