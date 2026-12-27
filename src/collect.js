@@ -110,14 +110,22 @@ export async function discussions(owner, name, token) {
   });
 }
 
-// The org's public repos, every page. Public only: a private repo's name is never written.
+// The org's public repos, every page. Public only: a private repo's name is never written. `org` can be a personal
+// account, which GitHub answers with a 404 under /orgs: its repos are under /users.
 export async function orgRepos(org, token) {
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
+  const list = (kind, page) => get(`https://api.github.com/${kind}&per_page=100&page=${page}`, { headers });
+  let kind = `orgs/${org}/repos?type=public`;
   const out = [];
   for (let page = 1; ; page += 1) {
-    const repos = await get(`https://api.github.com/orgs/${org}/repos?type=public&per_page=100&page=${page}`, {
-      headers,
-    });
+    let repos;
+    try {
+      repos = await list(kind, page);
+    } catch (e) {
+      if (page > 1 || !(e instanceof HttpError) || e.status !== 404) throw e;
+      kind = `users/${org}/repos?type=owner`;
+      repos = await list(kind, page);
+    }
     out.push(
       ...repos
         .filter((r) => r.visibility === "public" && !r.private)

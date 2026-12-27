@@ -108,6 +108,39 @@ test("orgRepos: public only, every page, sorted", async () => {
   assert.ok(!list.some((r) => r.name === "hidden"));
 });
 
+test("orgRepos: a personal account's, when there is no such org", async () => {
+  const repo = (name, extra = {}) => ({ name, visibility: "public", private: false, ...extra });
+  const page1 = Array.from({ length: 100 }, (_, i) => repo(`r${String(i).padStart(3, "0")}`));
+  const calls = mock({
+    "https://api.github.com/users/me/repos?type=owner&per_page=100&page=1": page1,
+    "https://api.github.com/users/me/repos?type=owner&per_page=100&page=2": [
+      repo("a"),
+      repo("hidden", { visibility: "private", private: true }),
+    ],
+  });
+  const list = await orgRepos("me", "t");
+  // /orgs is tried once, not again for each page
+  assert.equal(calls.length, 3);
+  assert.equal(list.length, 101);
+  assert.equal(list[0].name, "a");
+  assert.ok(!list.some((r) => r.name === "hidden"));
+});
+
+test("orgRepos: neither an org nor a personal account throws", async () => {
+  mock({});
+  await assert.rejects(orgRepos("me", "t"), /404/);
+});
+
+test("orgRepos: any other error from /orgs throws, without trying /users", async () => {
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    return new Response("{}", { status: 401 });
+  };
+  await assert.rejects(orgRepos("me", "t"), /401/);
+  assert.ok(calls.every((url) => url.startsWith("https://api.github.com/orgs/me/")));
+});
+
 test("collect: discussions on a repo with them on, null with them off; org_repos at the top", async () => {
   const cfg = {
     ...fromLayout({ hq: { org: { github: "me" } }, products: { data: {}, quiet: {} } }),

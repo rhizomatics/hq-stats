@@ -14,7 +14,7 @@ aggregate turns them into series.
 {
   "collected_at": "2026-11-19T04:23:00+00:00",
   "org_repos": [
-    // from 0.5.1: every public repo of the org, configured or not
+    // from 0.5.1: every public repo of the org (or personal account), configured or not
     {
       "name": "<repo>",
       "archived": false,
