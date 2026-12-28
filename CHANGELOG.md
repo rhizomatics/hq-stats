@@ -2,6 +2,13 @@
 title: What's New
 ---
 
+# 0.9.1
+
+## 🐛 Fixes
+
+- A personal GitHub account as `[org] github` works for listing its public repos: `org_repos` in the daily snapshot was
+  `HTTP 404`, and `collect --current` failed, as GitHub lists those repos under `/users`, not `/orgs`.
+
 # 0.9.0
 
 ## ✨ Enhancements
