@@ -50,7 +50,7 @@ const groups = [
   <p>
     How often each {ORG.name} website is read: the docs site of each product, the organisation's own sites and each
     product's repo on GitHub. Downloads are on the <a href={usageHref()}>Downloads</a> page. Updated daily; numbers to{" "}
-    {data.snapshotDate}.{data.pageViewsSince && <>Page views were first collected on {data.pageViewsSince}.</>}
+    {data.snapshotDate}.{data.pageViewsSince && <> Page views were first collected on {data.pageViewsSince}.</>}
   </p>
 
   {counted.length ? (
