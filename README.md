@@ -1,4 +1,4 @@
-<img src="docs/brand/logo.svg" alt="hq stats" width="96" align="right">
+<img src="https://raw.githubusercontent.com/rhizomatics/hq-stats/main/docs/brand/logo.svg" alt="hq stats" width="96" align="right">
 
 [![Rhizomatics Open Source](https://img.shields.io/badge/rhizomatics%20open%20source-lightseagreen)](https://github.com/rhizomatics) [![managed by hq](https://raw.githubusercontent.com/rhizomatics/hq/main/assets/badge-managed-by-hq.svg)](https://hq.rhizomatics.org.uk/) [![npm version](https://img.shields.io/npm/v/@rhizomatics/hq-stats.svg)](https://www.npmjs.com/package/@rhizomatics/hq-stats)
 [![npm downloads](https://img.shields.io/npm/dm/@rhizomatics/hq-stats.svg)](https://www.npmjs.com/package/@rhizomatics/hq-stats)
@@ -19,10 +19,12 @@ Designed as part of [HQ](https://hq.rhizomatics.org.uk/usage/), a central produc
   level its own `quality_scale.yaml` adds up to) and the SignalK plugin registry's score, badges and test status
 - **Community**: projects other people build on yours (plugins, cards, add-ons), from their public figures only,
   shown on their own page and never added to your totals
+- **Repo health**: open issues by type, open discussions, recent releases, public security posture and repo settings;
+  optionally GitHub Actions state, and security alerts kept in a private directory
 
 See it in context at the [Rhizomatics HQ](https://hq.rhizomatics.org.uk/usage/), with the page views and downloads across all of the supported page analytics and download types. Use it as part of your own HQ, integrate the results pages into your own site, or just use the JSON results for your own analytics. It works fine with a personal GitHub account, or a GitHub organization.
 
-![Example Stats](docs/images/rhizo_stats_example.png)
+![Downloads page of the Rhizomatics HQ: a weekly bar chart of downloads across all components, stacked by channel (HACS / Marketplace, npm, PyPI, container pulls)](https://raw.githubusercontent.com/rhizomatics/hq-stats/main/docs/images/rhizo_stats_example.png)
 
 ## How it works
 
@@ -34,10 +36,16 @@ See it in context at the [Rhizomatics HQ](https://hq.rhizomatics.org.uk/usage/),
 4. Show it with the built-in pages (an Astro/Starlight integration, publishable on GitHub Pages), or use
    `stats.json` in your own pages.
 
-Everything is assumed public: private repos are skipped, and nothing beyond counts is stored (no referrers, no
-visitor details). If you want your figures private, keep the repo holding them private.
+Everything is assumed public: private repos are skipped (apart from `collect --private`, below, which writes to a
+directory of its own), and nothing about your visitors is stored beyond GitHub's and GoatCounter's counts. GitHub's
+top referrers and popular paths are only collected with `[stats] traffic_sources = true`. If you want your figures
+private, keep the repo holding them private.
 
 ## Set up
+
+hq-stats needs Node.js 22.13 or later. There's nothing to install for the daily collection: the workflow below runs
+it with `npx`. To run it locally, use `npx @rhizomatics/hq-stats <command>`, or `npm install @rhizomatics/hq-stats`
+in a project of your own (the pages need it there anyway, see [Pages](#pages)).
 
 ### Configuration
 
@@ -104,9 +112,10 @@ artefacts.homeassistant_marketplace_frontend = { asset = "my-library-card.js" }
 **Products** are what users install or visit. The slug is the product's name in the pages (`/usage/<slug>/`)
 and defaults to its repo's name; a product built in several repos lists them in `repos`, and its GitHub figures
 are summed. Each repo belongs to one product. Other fields: `description` (used until the first snapshot has one),
-`lifecycle` (`active`, the default; `experimental`, not counted as a product site; `archived`, left off the
+`lifecycle` (`active`, the default; `experimental`, shown but not counted as a product; `archived`, left off the
 pages), `public = false` (left out), `platform` (what it runs on, e.g. `homeassistant`; a line can set a default
-and an artefact can override it).
+and an artefact can override it), `significance = "major"` (marks it `major` in `stats.json`, for your own pages;
+the built-in pages don't use it).
 
 **Artefacts** are how a product is delivered, keyed by name. The name is also the distribution unless the artefact
 says `distribution =`, so a product with two of a kind names them (`firmware`, `daemon`). A string is the
@@ -124,7 +133,7 @@ package name. hq-stats counts these distributions and ignores any others:
 `release_stats` is for "rolling" GitHub releases whose assets are replaced on every upload (`gh release upload
 --clobber`), which restarts GitHub's own download count. Each release listed in `tags` keeps its running totals in
 a `download-stats.json` asset, written by your publishing workflow just before it replaces the files (format and
-an example script in [docs/data-format.md](docs/data-format.md#release-download-stats-download-statsjson)).
+an example script in the [release download stats format](https://github.com/rhizomatics/hq-stats/blob/main/docs/data-format.md#release-download-stats-download-statsjson)).
 `repo` is where the releases are, default the product's first repo; another repo is only read when it's public.
 A tag, or a list of them, is the shorthand:
 
@@ -158,9 +167,9 @@ repo whose name isn't a valid slug (`.github` becomes `github`; rename it as you
 
 ### Tokens
 
-- `GITHUB_TOKEN`: a fine-grained token for your repos with **Metadata: read** and **Administration: read**
-  (GitHub's traffic API needs the latter). Create it under the organisation as resource owner, or your own account
-  for personal repos. Locally, a logged-in `gh` CLI works too.
+- `GITHUB_TOKEN` (or `GH_TOKEN`): a fine-grained token for your repos with **Metadata: read** and
+  **Administration: read** (GitHub's traffic API needs the latter). Create it under the organisation as resource
+  owner, or your own account for personal repos. Locally, a logged-in `gh` CLI works too.
 - `GOATCOUNTER_TOKEN` (optional): a GoatCounter API key with **Read statistics**.
 
 GitHub shows a repo's top referrers and popular paths only to people with push access, so hq-stats leaves them
@@ -169,10 +178,10 @@ API. Turning it off again stops `build` publishing what was collected before.
 
 ### Daily workflow
 
-Copy [examples/collect-stats.yml](examples/collect-stats.yml) to `.github/workflows/` in the repo with your
-`hq.toml`, and add the secrets it names (as `STATS_TOKEN` and `GOATCOUNTER_TOKEN`). It runs on a schedule and
-by hand, never on pull requests. Run it once by hand to check: it commits `data/stats/<today>.json` and
-`data/stats.json`.
+Copy [examples/collect-stats.yml](https://github.com/rhizomatics/hq-stats/blob/main/examples/collect-stats.yml)
+to `.github/workflows/` in the repo with your `hq.toml`, and add the secrets it names (as `STATS_TOKEN` and
+`GOATCOUNTER_TOKEN`). It runs on a schedule and by hand, never on pull requests. Run it once by hand to check: it
+commits `data/stats/<today>.json` and `data/stats.json`.
 
 GitHub only keeps 14 days of traffic, so history starts with your first snapshot; download counters that only
 give a lifetime total (HACS, GHCR) show daily figures from the second.
@@ -198,7 +207,7 @@ a day: the open Dependabot, code scanning and secret scanning alerts of every re
 with EPSS, CISA's known-exploited date and OSV's text for each advisory. It refuses to write in or under the data
 directory, and `build` never reads it: keep it in a private repo. Its token needs read access to Dependabot alerts,
 code scanning alerts and secret scanning alerts; anything it can't read is recorded as an error and the rest is kept.
-The format is in [docs/data-format.md](docs/data-format.md#private-snapshot).
+Its format is in [Data formats: private snapshot](https://github.com/rhizomatics/hq-stats/blob/main/docs/data-format.md#private-snapshot).
 
 ### Pages
 
@@ -207,6 +216,7 @@ In an Astro site with [Starlight](https://starlight.astro.build/):
 ```js
 // astro.config.mjs
 import starlight from "@astrojs/starlight";
+import { defineConfig } from "astro/config";
 import hqStats from "@rhizomatics/hq-stats/astro";
 import { usageSidebar } from "@rhizomatics/hq-stats/sidebar";
 
@@ -224,11 +234,11 @@ Run `hq-stats build` before `astro build`. The pages are mounted at `/usage/` (D
 `/usage/<product>/` and, when there are community projects, `/usage/community/`. They need `chart.js`
 installed alongside.
 
-For a site with nothing else, copy [examples/standalone](examples/standalone) to `site/` next to your
-`hq.toml`, set `site` (and `base`, for a project site such as `https://<owner>.github.io/<repo>/`) in its
+For a site with nothing else, copy [examples/standalone](https://github.com/rhizomatics/hq-stats/blob/main/examples/standalone)
+to `site/` next to your `hq.toml`, set `site` (and `base`, for a project site such as `https://<owner>.github.io/<repo>/`) in its
 `astro.config.mjs`, and run `npm install` there. To publish it on GitHub Pages, copy
-[examples/publish-stats.yml](examples/publish-stats.yml) to `.github/workflows/` and set Pages' source to
-"GitHub Actions" in the repo's settings.
+[examples/publish-stats.yml](https://github.com/rhizomatics/hq-stats/blob/main/examples/publish-stats.yml)
+to `.github/workflows/` and set Pages' source to "GitHub Actions" in the repo's settings.
 
 The standalone example uses the hq-stats logo and colours (`@rhizomatics/hq-stats/brand/logo.svg`,
 `@rhizomatics/hq-stats/theme.css`); swap in your own logo and drop `theme.css` to use your colours. Chart colours
@@ -236,8 +246,8 @@ are CSS variables (`--viz-1` … `--viz-4`, `--viz-text`, …) you can override 
 
 ### Raw data
 
-`stats.json` is documented in [docs/data-format.md](docs/data-format.md), and so are the daily snapshots. Both are
-versioned with the package; a breaking change to either is a major version.
+`stats.json` and the daily snapshots are documented in
+[Data formats](https://github.com/rhizomatics/hq-stats/blob/main/docs/data-format.md). Both are versioned with the package; a breaking change to either is a major version.
 
 ## Commands
 
@@ -253,7 +263,7 @@ hq-stats migrate   write hq.toml, products.toml and community.toml from a repos.
   --config <path>   the directory with hq.toml, or a repos.toml
                     (default: $HQ_CONFIG, $REPOS_TOML, then . and ..; hq.toml before repos.toml)
   --data <dir>      snapshot directory
-  --legacy <file>   history from the retired hacs-downloads site, if you have it
+  --legacy <file>   history from the retired hacs-downloads site (default: [stats] legacy_hacs)
   --out <path>      where build writes stats.json; collect --private, its snapshots; migrate, the new files
   --offline         build from snapshots only, without live npm, PyPI and Home Assistant calls
   --force           migrate over existing files
@@ -264,6 +274,22 @@ hq-stats migrate   write hq.toml, products.toml and community.toml from a repos.
 None of the counters counts people. Downloads include updates, CI and mirrors; Home Assistant installs only cover
 installations that opted in to analytics; GitHub's traffic includes bots; GoatCounter counts one view per page per
 visitor session. The pages say this next to each figure.
+
+## Troubleshooting
+
+- **`needs GITHUB_TOKEN (or GH_TOKEN, or a logged-in gh CLI)`**: `collect` found no token. In the workflow, check the
+  `STATS_TOKEN` secret exists; locally, export `GITHUB_TOKEN` or run `gh auth login`.
+- **`no hq.toml or repos.toml found (tried …); pass --config`**: run from the directory with `hq.toml`, or one
+  directly inside it such as `site/`, or pass `--config <dir>`, or set `HQ_CONFIG`.
+- **`views` and `clones` are `{ "error": "HTTP 403" }` in a snapshot**: the token lacks **Administration: read**. The
+  rest of the snapshot is still written; one failed source never loses the others.
+- **`"error": "no GOATCOUNTER_TOKEN"`**: a product has a `website` artefact but the GoatCounter secret isn't set.
+- **`org_repos` is `HTTP 404` with a personal account as `[org] github`**: fixed in 0.9.1: pin that version or
+  later in the workflow.
+- **Daily figures for HACS, GHCR or `release_stats` show "–"**: those sources only give a lifetime total, so daily
+  figures start from the second snapshot.
+- **The pages say "No stats yet"**: run `hq-stats build` before `astro build` (the standalone example's `npm run
+  build` does both).
 
 ## Licence
 
