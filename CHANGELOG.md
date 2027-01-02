@@ -2,6 +2,17 @@
 title: What's New
 ---
 
+# Unreleased
+
+## 🐛 Fixes
+
+- Missing spaces on the Downloads page (before the "Page views" link) and the Page views page (before "Page views were
+  first collected on").
+
+## 📚 Documentation
+
+- The example workflow, `examples/collect-stats.yml`, pins 0.9.1, which can list a personal GitHub account's repos.
+
 # 0.9.1
 
 ## 🐛 Fixes
