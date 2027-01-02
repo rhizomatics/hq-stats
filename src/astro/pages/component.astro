@@ -1,8 +1,8 @@
 ---
-import '../styles.css';
-import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import Chart from '../components/Chart.astro';
-import Kpi from '../components/Kpi.astro';
+import "../styles.css";
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import Chart from "../components/Chart.astro";
+import Kpi from "../components/Kpi.astro";
 import {
   CHANNELS,
   data,
@@ -21,7 +21,7 @@ import {
   VIEWS_NOTE,
   type Channel,
   type Component,
-} from '../usage';
+} from "../usage";
 
 export function getStaticPaths() {
   return data.components.map((c) => ({ params: { id: c.id }, props: { c } }));
@@ -37,49 +37,72 @@ const releaseFiles = (c.releaseFiles ?? []).flatMap((r) => {
   return chart ? [{ release: r.release, ...chart }] : [];
 });
 const haVersions = haVersionSpec(c.haVersions as Record<string, number> | null);
-const haInstalls = lineSpec(c.haInstalls as Record<string, number>, 'Installations', 'Installations reporting');
-const stars = lineSpec(c.stars as Record<string, number>, 'Stars', 'Stars');
+const haInstalls = lineSpec(c.haInstalls as Record<string, number>, "Installations", "Installations reporting");
+const stars = lineSpec(c.stars as Record<string, number>, "Stars", "Stars");
 type Traffic = Record<string, { count: number; uniques: number }>;
 const clones = trafficSpec(c.clones as Traffic);
-const repoViews = trafficSpec(c.repoViews as Traffic, ['Views', 'Unique visitors']);
+const repoViews = trafficSpec(c.repoViews as Traffic, ["Views", "Unique visitors"]);
 const used = CHANNELS.filter((ch) => c.channels.includes(ch.id));
 const views = c.website ? pageViewSpecs([{ product: true, daily: c.pageViews as Record<string, number> }]) : null;
-if (views) for (const d of [views.daily, views.weekly]) if (d) d.datasets[0].label = 'Page views';
+if (views) for (const d of [views.daily, views.weekly]) if (d) d.datasets[0].label = "Page views";
 // The 7- and 30-day KPIs: "–" until any channel has a daily figure; until every one has, the note names those left out.
 const counted = c.kpis.downloadsCounted !== false;
 const pending = CHANNELS.filter((ch) => c.kpis.downloadsPending?.includes(ch.id)).map((ch) => ch.label);
 const recentNote = !counted
-  ? 'not enough history yet'
+  ? "not enough history yet"
   : pending.length
-    ? `leaves out ${pending.join(', ')}: not enough history yet`
+    ? `leaves out ${pending.join(", ")}: not enough history yet`
     : used.length > 1
-      ? 'all channels'
+      ? "all channels"
       : used[0]?.label;
-const totalNote: Record<string, string> = { hacs: 'all time', npm: 'last 18 months', ghcr: 'all time', releases: 'all time' };
+const totalNote: Record<string, string> = {
+  hacs: "all time",
+  npm: "last 18 months",
+  ghcr: "all time",
+  releases: "all time",
+};
 ---
+
 <StarlightPage frontmatter={{ title: c.id, description: c.description, tableOfContents: false }}>
   <p>
-    {c.description} <a href={c.url}>GitHub</a> · {lineOf(c) && <>{lineLabel(lineOf(c)!)} · </>} numbers to {data.snapshotDate}.
+    {c.description} <a href={c.url}>GitHub</a> · {lineOf(c) && <>{lineLabel(lineOf(c)!)} · </>} numbers to{" "}
+    {data.snapshotDate}.
   </p>
 
   <div class="kpis">
-    {used.length > 0 && <Kpi label="Downloads, last 7 days" value={counted ? fmt(c.kpis.downloads7) : '–'} note={recentNote} />}
-    {used.length > 0 && <Kpi label="Downloads, last 30 days" value={counted ? fmt(c.kpis.downloads30) : '–'} note={recentNote} />}
-    {used.filter((ch) => totals[ch.id] != null).map((ch) => <Kpi label={`${ch.label} total`} value={fmt(totals[ch.id])} note={totalNote[ch.id]} />)}
-    <Kpi label="GitHub stars" value={fmt(c.kpis.stars)} note={c.kpis.starsChange7 != null ? `${signed(c.kpis.starsChange7)} in 7 days` : undefined} />
-    {c.kpis.haInstalls != null && <Kpi label="Home Assistant installs" value={fmt(c.kpis.haInstalls)} note="opted-in only" />}
+    {used.length > 0 && (
+      <Kpi label="Downloads, last 7 days" value={counted ? fmt(c.kpis.downloads7) : "–"} note={recentNote} />
+    )}
+    {used.length > 0 && (
+      <Kpi label="Downloads, last 30 days" value={counted ? fmt(c.kpis.downloads30) : "–"} note={recentNote} />
+    )}
+    {used
+      .filter((ch) => totals[ch.id] != null)
+      .map((ch) => (
+        <Kpi label={`${ch.label} total`} value={fmt(totals[ch.id])} note={totalNote[ch.id]} />
+      ))}
+    <Kpi
+      label="GitHub stars"
+      value={fmt(c.kpis.stars)}
+      note={c.kpis.starsChange7 != null ? `${signed(c.kpis.starsChange7)} in 7 days` : undefined}
+    />
+    {c.kpis.haInstalls != null && (
+      <Kpi label="Home Assistant installs" value={fmt(c.kpis.haInstalls)} note="opted-in only" />
+    )}
     <Kpi label="Clones, last 14 days" value={fmt(c.kpis.clones14)} />
     <Kpi label="GitHub repo views, 14 days" value={fmt(c.kpis.repoViews14)} />
-    {c.kpis.views30 != null && <Kpi label="Page views, last 30 days" value={fmt(c.kpis.views30)} note={`${fmt(c.kpis.views7)} in 7 days`} />}
+    {c.kpis.views30 != null && (
+      <Kpi label="Page views, last 30 days" value={fmt(c.kpis.views30)} note={`${fmt(c.kpis.views7)} in 7 days`} />
+    )}
   </div>
 
   <h2>Downloads</h2>
 
   {downloads && (
     <Chart
-      title={used.length > 1 ? 'Downloads by channel' : `Downloads (${used[0].label})`}
+      title={used.length > 1 ? "Downloads by channel" : `Downloads (${used[0].label})`}
       views={{ Weekly: downloads.weekly, Daily: downloads.daily }}
-      caption={used.map((ch) => `${ch.label}: ${ch.note}`).join('. ') + '.'}
+      caption={used.map((ch) => `${ch.label}: ${ch.note}`).join(". ") + "."}
     />
   )}
 
@@ -92,11 +115,7 @@ const totalNote: Record<string, string> = { hacs: 'all time', npm: 'last 18 mont
   )}
 
   {releaseFiles.map((r) => (
-    <Chart
-      title={`Release downloads by file: ${r.release}`}
-      views={r.views}
-      caption={r.caption}
-    />
+    <Chart title={`Release downloads by file: ${r.release}`} views={r.views} caption={r.caption} />
   ))}
 
   {haVersions && (
@@ -108,13 +127,21 @@ const totalNote: Record<string, string> = { hacs: 'all time', npm: 'last 18 mont
   )}
 
   {haInstalls && (
-    <Chart title="Home Assistant installs over time" views={{ Installs: haInstalls }} caption="Opted-in installations reporting this integration." />
+    <Chart
+      title="Home Assistant installs over time"
+      views={{ Installs: haInstalls }}
+      caption="Opted-in installations reporting this integration."
+    />
   )}
 
   {stars && <Chart title="GitHub stars" views={{ Stars: stars }} />}
 
   {clones && (
-    <Chart title="Git clones" views={{ Clones: clones }} caption="From GitHub's traffic API, which includes CI and bots; unique cloners are counted per day." />
+    <Chart
+      title="Git clones"
+      views={{ Clones: clones }}
+      caption="From GitHub's traffic API, which includes CI and bots; unique cloners are counted per day."
+    />
   )}
 
   {repoViews && (
@@ -122,25 +149,42 @@ const totalNote: Record<string, string> = { hacs: 'all time', npm: 'last 18 mont
       id="repo-views"
       title="GitHub repo views"
       views={{ Views: repoViews }}
-      caption={`Views of the repo's pages on github.com, from GitHub's traffic API (which includes bots); unique visitors are counted per day.${c.website ? " The website's own page views are below." : ''}`}
+      caption={`Views of the repo's pages on github.com, from GitHub's traffic API (which includes bots); unique visitors are counted per day.${c.website ? " The website's own page views are below." : ""}`}
     />
   )}
 
   {c.website && (
     <>
       <h2 id="page-views">Page views</h2>
-      {c.analytics && <p><a class="hq-stats-button" href={c.analytics}>Analytics Source</a></p>}
+      {c.analytics && (
+        <p>
+          <a class="hq-stats-button" href={c.analytics}>
+            Analytics Source
+          </a>
+        </p>
+      )}
       {views ? (
         <>
           <Chart title="Website page views" views={viewsViews(views)} caption={`${VIEWS_NOTE}.`} />
           {c.topPages.length > 0 && (
             <table class="usage-table">
               <thead>
-                <tr><th scope="col">Top pages, last 30 days</th><th scope="col" class="num">Views</th></tr>
+                <tr>
+                  <th scope="col">Top pages, last 30 days</th>
+                  <th scope="col" class="num">
+                    Views
+                  </th>
+                </tr>
               </thead>
               <tbody>
                 {c.topPages.map((p) => (
-                  <tr><td><code>{p.path}</code>{p.title && <span class="hq-stats-meta"> {p.title}</span>}</td><td class="num">{fmt(p.count)}</td></tr>
+                  <tr>
+                    <td>
+                      <code>{p.path}</code>
+                      {p.title && <span class="hq-stats-meta"> {p.title}</span>}
+                    </td>
+                    <td class="num">{fmt(p.count)}</td>
+                  </tr>
                 ))}
               </tbody>
             </table>
